@@ -1,39 +1,20 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { dishKnowledge } from '@/features/dish-db';
-import { buildRatingInput } from '@/features/dish-rating/build-input';
-import { rateDish } from '@/features/dish-rating/rate-dish';
-import { EMPTY_VERDICT } from '@/features/dish-rating/types';
 import { DEMO_MENUS } from '@/features/menu-input/demo-menus';
 import { parseMenuText } from '@/features/menu-input/parse-menu';
-import { wishState, type WishState } from '@/features/order/order-state';
+import type { WishState } from '@/features/order/order-state';
 
-import { applyReply, buildQuestions, isAnswered, QuickReplySource } from '../conversation';
 import { RESTAURANT_STAFF } from '../demo-staff';
-
-const replies = new QuickReplySource();
+import { simulateDish, simulateKitchen } from '../simulate';
 
 /** Plays the whole conversation for every dish of a demo menu with the prepared staff answers. */
 function simulate(menuId: string): Record<string, WishState> {
   const menu = DEMO_MENUS.find((m) => m.id === menuId)!;
   const persona = RESTAURANT_STAFF[menuId];
+  const kitchen = simulateKitchen(persona);
   const result: Record<string, WishState> = {};
-  for (const item of parseMenuText(menu.text, dishKnowledge)) {
-    const input = buildRatingInput(item, dishKnowledge);
-    const base = rateDish(input);
-    const questions = buildQuestions(item.name, base.findings);
-    let verdict = EMPTY_VERDICT;
-    for (const question of questions) {
-      const status = rateDish(input, verdict).status;
-      if (status === 'safe' || status === 'unsafe') break;
-      const answer = persona.answer({ question, item, findings: base.findings });
-      const reply = replies.repliesFor(question).find((r) => r.id === answer.replyId);
-      if (!reply) throw new Error(`${menuId}: no reply "${answer.replyId}" for ${question.topic}`);
-      verdict = applyReply(verdict, question, reply);
-    }
-    const open = questions.filter((q) => !isAnswered(q, verdict)).length;
-    result[item.name] = wishState(rateDish(input, verdict), open, false);
-  }
+  for (const item of parseMenuText(menu.text, dishKnowledge)) result[item.name] = simulateDish(item, persona, kitchen);
   return result;
 }
 
@@ -42,6 +23,18 @@ const count = (result: Record<string, WishState>, state: WishState) => Object.va
 describe('demo restaurant staff', () => {
   it('has prepared answers for every demo menu', () => {
     for (const menu of DEMO_MENUS) expect(RESTAURANT_STAFF[menu.id]).toBeDefined();
+  });
+
+  // Same results as before the general kitchen questions (M4): asking once per visit must not change any outcome.
+  it.each([
+    ['brasserie', 0],
+    ['chouchou', 22],
+    ['bistro-saison', 10],
+    ['tgv-bistro', 8],
+    ['desserts-marocains', 7],
+    ['grande-brasserie', 52],
+  ])('%s: %i orderable dishes', (menuId, orderable) => {
+    expect(count(simulate(menuId), 'confirmed')).toBe(orderable);
   });
 
   it('Brasserie (indifferent): nothing can be ordered', () => {

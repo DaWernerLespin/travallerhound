@@ -1,35 +1,49 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { STATUS_LOOK } from '@/constants/status';
 import { colors, fonts, radius } from '@/constants/theme';
 import type { DishStatus } from '@/features/dish-rating/types';
 
 import { Icon } from './icon';
 import { StatusBadge } from './status-badge';
 
+/**
+ * One dish in the list. German name first, French original + price below (the staff reads the French
+ * one in the chat). Then one short line why it has its status, and feedback from other allergic guests.
+ */
 export function DishCard({
   number,
   title,
-  subtitle,
+  original,
+  price,
   status,
   checking,
-  confirmed = false,
+  reason,
+  guests,
   wished,
   onToggleWish,
   onPress,
 }: {
   number: number;
+  /** German name (or the menu name if unknown). */
   title: string;
-  subtitle?: string;
+  /** French original, empty if the title already is the menu name. */
+  original?: string;
+  price?: string;
   /** undefined while scanning */
   status?: DishStatus;
   /** What is being checked right now (shown while scanning). */
   checking?: string;
-  confirmed?: boolean;
+  /** Short line why the dish has its status. */
+  reason?: string;
+  /** Other allergic travellers who ate it here (demo data). */
+  guests?: number | null;
   /** On the Wunschliste. Undefined = no wish button (e.g. while scanning or for risky dishes). */
   wished?: boolean;
   onToggleWish?: () => void;
   onPress: () => void;
 }) {
+  const sub = [original, price && `${price} €`].filter(Boolean).join(' · ');
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.card, pressed && styles.pressed]} accessibilityRole="button">
       <Text style={styles.number}>{String(number).padStart(2, '0')}</Text>
@@ -37,32 +51,44 @@ export function DishCard({
         <Text style={styles.title} numberOfLines={2}>
           {title}
         </Text>
-        {checking ? (
-          <Text style={styles.checking} numberOfLines={1}>
-            {checking}
-          </Text>
-        ) : subtitle ? (
+        {sub ? (
           <Text style={styles.subtitle} numberOfLines={1}>
-            {subtitle}
+            {sub}
           </Text>
         ) : null}
-        {confirmed && <Text style={styles.confirmed}>✓ Vom Personal bestätigt</Text>}
+        {checking ? (
+          <Text style={[styles.reason, { color: colors.red }]} numberOfLines={1}>
+            {checking}
+          </Text>
+        ) : reason && status ? (
+          <Text style={[styles.reason, { color: STATUS_LOOK[status].color }]} numberOfLines={2}>
+            {reason}
+          </Text>
+        ) : null}
+        {!checking && guests ? (
+          <View style={styles.guests}>
+            <Icon name="people" size={13} color={colors.muted} />
+            <Text style={styles.guestsText}>{guests} Allergiker:innen haben das hier gegessen</Text>
+          </View>
+        ) : null}
       </View>
-      <StatusBadge status={status} />
-      {onToggleWish ? (
-        <Pressable
-          onPress={onToggleWish}
-          hitSlop={8}
-          style={[styles.wish, wished && styles.wishOn]}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: !!wished }}
-          accessibilityLabel={wished ? 'Von der Wunschliste nehmen' : 'Auf die Wunschliste'}
-        >
-          <Icon name={wished ? 'check' : 'plus'} size={16} color={wished ? colors.paper : colors.ink} />
-        </Pressable>
-      ) : (
-        <Icon name="chevron" size={16} color={colors.muted} />
-      )}
+      <View style={styles.side}>
+        <StatusBadge status={status} />
+        {onToggleWish ? (
+          <Pressable
+            onPress={onToggleWish}
+            hitSlop={8}
+            style={[styles.wish, wished && styles.wishOn]}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: !!wished }}
+            accessibilityLabel={wished ? 'Von der Wunschliste nehmen' : 'Auf die Wunschliste'}
+          >
+            <Icon name={wished ? 'check' : 'plus'} size={16} color={wished ? colors.paper : colors.ink} />
+          </Pressable>
+        ) : (
+          <Icon name="chevron" size={16} color={colors.muted} />
+        )}
+      </View>
     </Pressable>
   );
 }
@@ -82,11 +108,14 @@ const styles = StyleSheet.create({
     paddingRight: 11,
   },
   pressed: { opacity: 0.7 },
-  number: { width: 24, fontFamily: fonts.display, fontSize: 12, color: colors.muted },
-  copy: { flex: 1 },
-  title: { fontFamily: fonts.displayBold, fontSize: 14, color: colors.ink },
-  subtitle: { fontFamily: fonts.body, fontSize: 12, color: colors.muted, marginTop: 2 },
-  checking: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.red, marginTop: 2 },
+  number: { width: 22, fontFamily: fonts.display, fontSize: 12, color: colors.muted, alignSelf: 'flex-start', marginTop: 2 },
+  copy: { flex: 1, gap: 2 },
+  title: { fontFamily: fonts.displayBold, fontSize: 14.5, color: colors.ink },
+  subtitle: { fontFamily: fonts.body, fontSize: 12, color: colors.muted },
+  reason: { fontFamily: fonts.bodyMedium, fontSize: 12, lineHeight: 16, marginTop: 2 },
+  guests: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 3 },
+  guestsText: { fontFamily: fonts.bodyMedium, fontSize: 11.5, color: colors.muted },
+  side: { alignItems: 'flex-end', gap: 8 },
   wish: {
     width: 30,
     height: 30,
@@ -97,5 +126,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   wishOn: { backgroundColor: colors.ink, borderColor: colors.ink },
-  confirmed: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.green, marginTop: 3 },
 });

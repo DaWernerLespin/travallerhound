@@ -2,7 +2,7 @@ import type { Finding } from '@/features/dish-rating/types';
 import type { MenuItem } from '@/features/menu-input/types';
 import { normalizeFrench } from '@/lib/text';
 
-import type { Question } from './types';
+import type { KitchenTopic, Question } from './types';
 
 /**
  * Demo only: how the staff of each demo restaurant answers (prepared in advance, as agreed with Jana).
@@ -17,6 +17,8 @@ export type StaffContext = { question: Question; item: MenuItem; findings: Findi
 export type StaffPersona = {
   /** Short German description, shown in the demo hint. */
   label: string;
+  /** Reply ids to the general kitchen questions (asked once per visit). Only "kitchen-no" answers dish questions too. */
+  kitchen: Record<KitchenTopic, 'kitchen-no' | 'kitchen-yes' | 'unknown'>;
   answer: (context: StaffContext) => ScriptedAnswer;
 };
 
@@ -53,11 +55,16 @@ const isSweetOrSnack = (item: MenuItem) => {
 const byTopic = (
   context: StaffContext,
   answers: { allergens: () => ScriptedAnswer; cross: () => ScriptedAnswer; ingredient: () => ScriptedAnswer },
-) => answers[context.question.topic]();
+) => {
+  const { topic } = context.question;
+  // Kitchen questions are answered from `persona.kitchen`, never through `answer`.
+  return topic === 'kitchen' ? { replyId: 'unknown' } : answers[topic]();
+};
 
 /** Doesn't care: can't or won't guarantee anything, so nothing can be ordered. */
 const INDIFFERENT: StaffPersona = {
   label: 'gleichgültig, kann nichts garantieren',
+  kitchen: { peanut: 'unknown', lupin: 'unknown', cross: 'unknown' },
   answer: (context) =>
     byTopic(context, {
       allergens: () => ({ replyId: riskCategories(context.findings).size > 0 ? 'unknown' : 'none' }),
@@ -69,6 +76,7 @@ const INDIFFERENT: StaffPersona = {
 /** Very helpful: knows the risks and offers a change wherever needed. */
 const VERY_HELPFUL: StaffPersona = {
   label: 'sehr hilfsbereit, kennt die Risiken, bietet Änderungen an',
+  kitchen: { peanut: 'kitchen-yes', lupin: 'kitchen-no', cross: 'kitchen-no' },
   answer: (context) => {
     const categories = riskCategories(context.findings);
     return byTopic(context, {
@@ -88,6 +96,7 @@ const VERY_HELPFUL: StaffPersona = {
 /** Helpful, but the pastry and the ice cream are made next to nuts: desserts can be cross-contaminated. */
 const HELPFUL_CROSS: StaffPersona = {
   label: 'hilfsbereit, aber Desserts und Gebäck mit Kreuzkontamination',
+  kitchen: { peanut: 'kitchen-no', lupin: 'kitchen-no', cross: 'kitchen-yes' },
   answer: (context) => {
     const categories = riskCategories(context.findings);
     const risky = isSweetOrSnack(context.item) || categories.has('nut') || categories.has('flour');
@@ -102,6 +111,7 @@ const HELPFUL_CROSS: StaffPersona = {
 /** Ready-made products from packages: sweets and snacks "may contain traces of peanuts". */
 const PACKAGED: StaffPersona = {
   label: 'Fertigprodukte: Süßes und Snacks mit Spurenhinweis',
+  kitchen: { peanut: 'kitchen-yes', lupin: 'unknown', cross: 'kitchen-yes' },
   answer: (context) => {
     const sweet = isSweetOrSnack(context.item);
     return byTopic(context, {
@@ -115,6 +125,7 @@ const PACKAGED: StaffPersona = {
 /** Nut kitchen: oriental pastry with peanuts, nuts everywhere; only fruit is clean. */
 const NUT_KITCHEN: StaffPersona = {
   label: 'Nussküche: Gebäck mit Erdnüssen, nur Obst ohne Kontakt',
+  kitchen: { peanut: 'kitchen-yes', lupin: 'unknown', cross: 'kitchen-yes' },
   answer: (context) => {
     const categories = riskCategories(context.findings);
     const pastry = context.findings.some((f) => f.ingredient?.id === 'patisserie');
@@ -129,6 +140,7 @@ const NUT_KITCHEN: StaffPersona = {
 /** Helpful, but the fryer uses peanut oil: fries can be swapped for salad, other fried food is out. */
 const PEANUT_FRYER: StaffPersona = {
   label: 'hilfsbereit, Fritteuse mit Erdnussöl: Pommes werden ersetzt',
+  kitchen: { peanut: 'kitchen-yes', lupin: 'kitchen-no', cross: 'kitchen-yes' },
   answer: (context) => {
     const categories = riskCategories(context.findings);
     return byTopic(context, {

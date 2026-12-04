@@ -1,15 +1,17 @@
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AllergenIcon, type Allergen } from '@/components/allergen-icon';
 import { Icon } from '@/components/icon';
 import { Logo } from '@/components/logo';
+import { Onboarding } from '@/components/onboarding';
 import { PrimaryButton } from '@/components/primary-button';
 import { colors, fonts } from '@/constants/theme';
 import { DISHES } from '@/features/dish-db/data/dishes';
 import { INGREDIENTS } from '@/features/dish-db/data/ingredients';
+import { useFirstUse } from '@/lib/first-use';
 
 const ALLERGIES: { allergen: Allergen; label: string }[] = [
   { allergen: 'peanut', label: 'Erdnussallergie' },
@@ -29,6 +31,7 @@ const TRUST = [
 
 /** Start: the only screen with the profile (name, allergies). Light like every other screen. */
 export default function WelcomeScreen() {
+  const [intro, closeIntro, showIntro] = useFirstUse('onboarding');
   return (
     <SafeAreaView style={styles.screen}>
       <StatusBar style="dark" />
@@ -56,6 +59,11 @@ export default function WelcomeScreen() {
               <Text style={styles.badgeText}>{label}</Text>
             </View>
           ))}
+          {/* Part of the profile: even traces and contact in the kitchen count. */}
+          <View style={styles.badge}>
+            <Icon name="contact" size={18} color={colors.brand} />
+            <Text style={styles.badgeText}>Auch Spuren und Kreuzkontamination</Text>
+          </View>
         </View>
       </View>
 
@@ -69,7 +77,11 @@ export default function WelcomeScreen() {
       </View>
       <View style={styles.footer}>
         <PrimaryButton label="Speisekarte prüfen" onPress={() => router.push('/menu')} />
+        <Pressable onPress={showIntro} hitSlop={8} accessibilityRole="button" style={styles.howLink}>
+          <Text style={styles.howText}>So hilft dir Bruno</Text>
+        </Pressable>
       </View>
+      <Onboarding visible={intro} onDone={closeIntro} />
     </SafeAreaView>
   );
 }
@@ -102,5 +114,7 @@ const styles = StyleSheet.create({
   trust: { paddingHorizontal: 24, paddingBottom: 16, gap: 8 },
   trustRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   trustText: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 13, lineHeight: 18, color: colors.muted },
-  footer: { paddingHorizontal: 24, paddingBottom: 20 },
+  footer: { paddingHorizontal: 24, paddingBottom: 14, gap: 10 },
+  howLink: { alignSelf: 'center', paddingVertical: 4 },
+  howText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.muted, textDecorationLine: 'underline' },
 });

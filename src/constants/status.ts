@@ -4,12 +4,16 @@ import { colors } from './theme';
 
 type StatusLook = { label: string; short: string; color: string; background: string };
 
-/** Red = risk, orange = unclear, light green = likely safe (still ask), strong green only when the staff confirmed. */
+/**
+ * One wording everywhere (badge, detail, explainer). Labels say what the traveller can do next and stay hopeful
+ * wherever a dish can still be ordered: red = not for you, orange = clarify first, light green = good chance
+ * (still ask), strong green = orderable, only once the staff confirmed it.
+ */
 export const STATUS_LOOK: Record<DishStatus, StatusLook> = {
-  unsafe: { label: 'Nicht sicher', short: 'Risiko', color: colors.red, background: colors.redSoft },
-  undefined: { label: 'Unklar, bitte nachfragen', short: 'Unklar', color: colors.orangeText, background: colors.orangeSoft },
-  likely_safe: { label: 'Wahrscheinlich sicher, bitte nachfragen', short: 'Nachfragen', color: colors.lightGreenText, background: colors.lightGreenSoft },
-  safe: { label: 'Sicher, vom Personal bestätigt', short: 'Sicher', color: colors.green, background: colors.greenSoft },
+  unsafe: { label: 'Nicht geeignet für dich', short: 'Nicht geeignet', color: colors.red, background: colors.redSoft },
+  undefined: { label: 'Erst mit dem Personal klären', short: 'Erst klären', color: colors.orangeText, background: colors.orangeSoft },
+  likely_safe: { label: 'Gute Chance, kurz bestätigen lassen', short: 'Gute Chance', color: colors.lightGreenText, background: colors.lightGreenSoft },
+  safe: { label: 'Bestellbar, vom Personal bestätigt', short: 'Bestellbar', color: colors.green, background: colors.greenSoft },
 };
 
 /** Shown while a dish is still being checked: everything starts red. */

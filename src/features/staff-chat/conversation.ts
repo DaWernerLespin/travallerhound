@@ -1,16 +1,30 @@
 import type { Finding, StaffAnswer, StaffVerdict } from '@/features/dish-rating/types';
 
-import type { Question, StaffReply, StaffReplySource } from './types';
+import type { KitchenTopic, KitchenVerdict, Question, StaffReply, StaffReplySource } from './types';
 
 /**
- * Questions for one dish: the two the safety rating needs (allergens, cross-contamination),
+ * General questions about the whole kitchen, asked once per visit before the dish questions:
+ * does the kitchen use peanuts / peanut oil, lupin flour, and does any dish ever come into contact with them?
+ * A "never" here answers the matching questions for every dish, so they are not asked again per dish.
+ */
+export function buildKitchenQuestions(): Question[] {
+  return [
+    { id: 'kitchen-peanut', topic: 'kitchen', kitchen: 'peanut', label: 'Erdnüsse oder Erdnussöl in der Küche?', phrase: { id: 'ask_kitchen_peanut' } },
+    { id: 'kitchen-lupin', topic: 'kitchen', kitchen: 'lupin', label: 'Lupinenmehl in der Küche?', phrase: { id: 'ask_kitchen_lupin' } },
+    { id: 'kitchen-cross', topic: 'kitchen', kitchen: 'cross', label: 'Jemals Kontakt mit Erdnuss oder Lupine?', phrase: { id: 'ask_kitchen_cross' } },
+  ];
+}
+
+/**
+ * Questions for one dish: the two the safety rating needs (allergens, contact = cross-contamination),
  * then one per country-specific hidden risk (e.g. fries in peanut oil).
- * They are asked again for every dish; only the allergy explanation (phrase "intro") is sent once per visit.
+ * Questions already answered for the whole kitchen (see buildKitchenQuestions) count as answered via effectiveVerdict.
  */
 export function buildQuestions(dishName: string, findings: Finding[]): Question[] {
   const questions: Question[] = [
     { id: 'allergens', topic: 'allergens', label: 'Enthält das Gericht Erdnüsse oder Lupinen?', phrase: { id: 'ask_allergens', params: { dish: dishName } } },
-    { id: 'cross', topic: 'cross', label: 'Geht es ohne Kreuzkontamination?', phrase: { id: 'ask_cross', params: { dish: dishName } } },
+    // Asked as "ever in contact with …?": staff who don't know the term "cross-contamination" still understand it.
+    { id: 'cross', topic: 'cross', label: 'Jemals Kontakt mit Erdnuss oder Lupine?', phrase: { id: 'ask_cross', params: { dish: dishName } } },
   ];
 
   const hidden = new Map<string, { fr: string; de: string; peanut: boolean; lupin: boolean }>();
@@ -56,6 +70,8 @@ export function buildChecklist(questions: Question[], verdict: StaffVerdict): Ch
         ];
       case 'cross':
         return [{ id: 'cross', label: 'Kreuzkontamination', state: STATE[verdict.crossContamination] }];
+      case 'kitchen':
+        return [];
       case 'ingredient': {
         const answer = question.ingredientId ? verdict.ingredients[question.ingredientId] : undefined;
         const label = (question.phrase.params?.ingredientDe ?? question.label).replace(/^./, (c) => c.toUpperCase());
@@ -68,9 +84,9 @@ export function buildChecklist(questions: Question[], verdict: StaffVerdict): Ch
 const ASK_CHEF: StaffReply = { id: 'ask-chef', phrase: { id: 'reply_ask_chef' }, effect: {}, tone: 'neutral' };
 
 /** "Yes, with a change": the staff picks a preset note (e.g. salad instead of fries) that makes the answer true. */
-const withChange = (effect: StaffReply['effect']): StaffReply => ({
+const withChange = (effect: StaffReply['effect'], phraseId = 'reply_with_change'): StaffReply => ({
   id: 'with-change',
-  phrase: { id: 'reply_with_change' },
+  phrase: { id: phraseId },
   effect,
   tone: 'positive',
   needsNote: true,
@@ -88,7 +104,7 @@ const REPLIES: Record<Question['topic'], StaffReply[]> = {
   ],
   cross: [
     { id: 'cross-none', phrase: { id: 'reply_cross_none' }, effect: { crossContamination: 'absent' }, tone: 'positive' },
-    withChange({ crossContamination: 'absent' }),
+    withChange({ crossContamination: 'absent' }, 'reply_cross_with_change'),
     { id: 'cross-possible', phrase: { id: 'reply_cross_possible' }, effect: { crossContamination: 'present' }, tone: 'negative' },
     { id: 'traces', phrase: { id: 'reply_traces' }, effect: { crossContamination: 'present' }, tone: 'negative' },
     ASK_CHEF,
@@ -101,7 +117,18 @@ const REPLIES: Record<Question['topic'], StaffReply[]> = {
     ASK_CHEF,
     { id: 'unknown', phrase: { id: 'reply_unknown' }, effect: { ingredient: 'unknown' }, tone: 'negative' },
   ],
+  // Phrase depends on the kitchen topic, see repliesFor.
+  kitchen: [],
 };
+
+function kitchenReplies(topic: KitchenTopic): StaffReply[] {
+  return [
+    { id: 'kitchen-no', phrase: { id: topic === 'cross' ? 'reply_kitchen_cross_no' : 'reply_kitchen_no' }, effect: { kitchen: 'absent' }, tone: 'positive' },
+    { id: 'kitchen-yes', phrase: { id: topic === 'cross' ? 'reply_kitchen_cross_yes' : 'reply_kitchen_yes' }, effect: { kitchen: 'present' }, tone: 'negative' },
+    ASK_CHEF,
+    { id: 'unknown', phrase: { id: 'reply_unknown' }, effect: { kitchen: 'unknown' }, tone: 'negative' },
+  ];
+}
 
 /** Answers to a free-text question: plain information, no effect on the rating. */
 const FREE_REPLIES: StaffReply[] = [
@@ -114,6 +141,7 @@ const FREE_REPLIES: StaffReply[] = [
 /** MVP reply source: fixed French quick replies per question topic. */
 export class QuickReplySource implements StaffReplySource {
   repliesFor(question: Question): StaffReply[] {
+    if (question.topic === 'kitchen') return kitchenReplies(question.kitchen ?? 'cross');
     return REPLIES[question.topic];
   }
   freeReplies(): StaffReply[] {
@@ -130,16 +158,60 @@ export function isFinalReply(reply: StaffReply): boolean {
 export function isAnswered(question: Question, verdict: StaffVerdict): boolean {
   switch (question.topic) {
     case 'allergens':
-      return verdict.peanut !== 'unasked' || verdict.lupin !== 'unasked';
+      // Both answered, or one of them already rules the dish out.
+      return (
+        (verdict.peanut !== 'unasked' && verdict.lupin !== 'unasked') ||
+        [verdict.peanut, verdict.lupin].some((answer) => answer === 'present' || answer === 'unknown')
+      );
     case 'cross':
       return verdict.crossContamination !== 'unasked';
     case 'ingredient':
       return question.ingredientId !== undefined && verdict.ingredients[question.ingredientId] !== undefined;
+    case 'kitchen':
+      return false;
   }
 }
 
+/** True if the kitchen question has a final answer (asking the chef does not count). */
+export function isKitchenAnswered(question: Question, kitchen: KitchenVerdict): boolean {
+  return question.kitchen !== undefined && kitchen[question.kitchen] !== 'unasked';
+}
+
+export function applyKitchenReply(kitchen: KitchenVerdict, question: Question, reply: StaffReply): KitchenVerdict {
+  if (!question.kitchen || !reply.effect.kitchen) return kitchen;
+  return { ...kitchen, [question.kitchen]: reply.effect.kitchen };
+}
+
+/**
+ * The dish's verdict with the general kitchen answers filled in. Only a "never" counts, and only where the dish
+ * itself has no answer yet: e.g. "no peanuts and no lupin flour in the kitchen" answers the allergen question and every
+ * hidden-ingredient question of each dish. "Yes" or "don't know" changes nothing: the dish questions are asked as before.
+ */
+export function effectiveVerdict(verdict: StaffVerdict, kitchen: KitchenVerdict, findings: Finding[]): StaffVerdict {
+  const none = { peanut: kitchen.peanut === 'absent', lupin: kitchen.lupin === 'absent' };
+  if (!none.peanut && !none.lupin && kitchen.cross !== 'absent') return verdict;
+  const next: StaffVerdict = { ...verdict, ingredients: { ...verdict.ingredients } };
+  if (none.peanut && next.peanut === 'unasked') next.peanut = 'absent';
+  if (none.lupin && next.lupin === 'unasked') next.lupin = 'absent';
+  if (kitchen.cross === 'absent' && next.crossContamination === 'unasked') next.crossContamination = 'absent';
+
+  // An ingredient is covered if the kitchen uses none of the allergens it could hide.
+  const hidden = new Map<string, Set<'peanut' | 'lupin'>>();
+  for (const finding of findings) {
+    if (finding.level !== 'hidden' || !finding.ingredient || !finding.allergen) continue;
+    const set = hidden.get(finding.ingredient.id) ?? new Set();
+    set.add(finding.allergen);
+    hidden.set(finding.ingredient.id, set);
+  }
+  for (const [id, allergens] of hidden) {
+    if (next.ingredients[id] !== undefined) continue;
+    if ([...allergens].every((allergen) => none[allergen])) next.ingredients[id] = 'absent';
+  }
+  return next;
+}
+
 export function applyReply(verdict: StaffVerdict, question: Question, reply: StaffReply): StaffVerdict {
-  const { ingredient, ...dishLevel } = reply.effect;
+  const { ingredient, kitchen, ...dishLevel } = reply.effect;
   const next: StaffVerdict = { ...verdict, ...dishLevel, ingredients: { ...verdict.ingredients } };
   if (ingredient && question.ingredientId) next.ingredients[question.ingredientId] = ingredient;
   return next;

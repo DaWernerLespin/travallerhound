@@ -1,22 +1,16 @@
 import { StyleSheet, Text, View } from 'react-native';
 
+import { STATUS_LOOK } from '@/constants/status';
 import { colors, fonts, radius } from '@/constants/theme';
+import type { DishStatus } from '@/features/dish-rating/types';
 
 import { CollapsibleGroup } from './collapsible-group';
 
-const ROWS: { color: string; title: string; text: string }[] = [
-  { color: colors.red, title: 'Risiko', text: 'Erdnuss oder Lupine steht auf der Karte oder steckt sicher im Gericht.' },
-  {
-    color: colors.orange,
-    title: 'Unklar',
-    text: 'Gericht unbekannt, zu allgemein, oder eine Zutat kann in Frankreich Erdnuss oder Lupine verstecken.',
-  },
-  {
-    color: colors.lightGreen,
-    title: 'Wahrscheinlich sicher',
-    text: 'Bekanntes Gericht ohne typische Risiken. Trotzdem kurz beim Personal nachfragen.',
-  },
-  { color: colors.green, title: 'Sicher', text: 'Nur wenn das Personal Erdnuss, Lupine und Kreuzkontamination ausschließt.' },
+const ROWS: { status: DishStatus; text: string }[] = [
+  { status: 'unsafe', text: 'Erdnuss oder Lupine steht auf der Karte, steckt sicher im Gericht, oder das Personal kann es nicht ausschließen.' },
+  { status: 'undefined', text: 'Eine Zutat kann in Frankreich Erdnuss oder Lupine verstecken, oder ich kenne das Gericht nicht. Das Personal kann es klären.' },
+  { status: 'likely_safe', text: 'Bekanntes Gericht ohne typische Risiken. Das Personal muss es nur noch bestätigen.' },
+  { status: 'safe', text: 'Das Personal hat Erdnuss, Lupine und jeden Kontakt damit ausgeschlossen.' },
 ];
 
 /**
@@ -27,13 +21,14 @@ export function RatingExplainer({ bare = false }: { bare?: boolean }) {
   const box = (
     <View style={styles.box}>
         <Text style={styles.text}>
-          Ich prüfe den Namen des Gerichts, die Zutaten auf der Karte und die typischen Zutaten aus meiner Datenbank.
+          Ich prüfe den Namen des Gerichts, die Zutaten auf der Karte und die typischen Zutaten aus meiner Datenbank. Unter
+          jedem Gericht steht kurz, warum.
         </Text>
         {ROWS.map((row) => (
-          <View key={row.title} style={styles.row}>
-            <View style={[styles.dot, { backgroundColor: row.color }]} />
+          <View key={row.status} style={styles.row}>
+            <View style={[styles.dot, { backgroundColor: STATUS_LOOK[row.status].color }]} />
             <Text style={styles.text}>
-              <Text style={styles.bold}>{row.title}: </Text>
+              <Text style={styles.bold}>{STATUS_LOOK[row.status].short}: </Text>
               {row.text}
             </Text>
           </View>

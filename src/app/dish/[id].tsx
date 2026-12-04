@@ -14,7 +14,9 @@ import { buildRatingInput } from '@/features/dish-rating/build-input';
 import { dishIngredients } from '@/features/dish-rating/dish-ingredients';
 import { sourceLabel } from '@/features/dish-rating/rate-dish';
 import type { Finding, FindingSource } from '@/features/dish-rating/types';
-import { germanLabel } from '@/features/menu-input/german-label';
+import { guestsWhoAte } from '@/features/community/guests';
+import { frenchOriginal, germanTitle } from '@/features/menu-input/german-label';
+import { Icon } from '@/components/icon';
 import { sectionTitle } from '@/features/menu-input/section-names';
 import { useMenuSession, useRatings } from '@/features/menu-session/session-context';
 
@@ -22,7 +24,7 @@ const SOURCE_ORDER: FindingSource[] = ['staff', 'name', 'menu', 'db'];
 
 export default function DishDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { items, wishlist, addToWishlist, removeFromWishlist, setFocus } = useMenuSession();
+  const { items, menuId, wishlist, addToWishlist, removeFromWishlist, setFocus } = useMenuSession();
   const ratings = useRatings();
   const item = items.find((i) => i.id === id);
   const rating = item ? ratings[item.id] : undefined;
@@ -39,19 +41,32 @@ export default function DishDetailScreen() {
   const wished = wishlist.includes(item.id);
   const stated = rating.findings.some((f) => f.level === 'contains' && f.source !== 'staff');
   const ingredients = dishIngredients(buildRatingInput(item, dishKnowledge));
+  const guests = rating.status === 'unsafe' ? null : guestsWhoAte(menuId, item);
+  const original = frenchOriginal(item);
 
   return (
     <SafeAreaView style={styles.screen}>
       <TopBar onBack={() => router.back()} />
       <ScrollView contentContainerStyle={styles.content}>
         {item.section && <AppText variant="eyebrow">{sectionTitle(item.section)}</AppText>}
-        <AppText variant="display">{item.name}</AppText>
-        <Text style={styles.german}>{germanLabel(item)}</Text>
+        <AppText variant="display">{germanTitle(item)}</AppText>
+        {original ? <Text style={styles.german}>{original}</Text> : null}
+        {item.generic && <Text style={styles.note}>Oberbegriff auf der Karte: welches Gericht genau, weiß nur das Personal.</Text>}
 
         <View style={styles.statusBox}>
           <StatusBadge status={rating.status} long />
           <Text style={styles.reason}>{rating.reason}</Text>
         </View>
+
+        {guests ? (
+          <View style={styles.guests}>
+            <Icon name="people" size={20} color={colors.brand} />
+            <View style={styles.flex}>
+              <Text style={styles.guestsTitle}>{guests} Allergiker:innen haben das hier gegessen</Text>
+              <Text style={styles.guestsText}>Reisende mit Erdnuss- oder Lupinenallergie, die es in diesem Restaurant nach dem Gespräch bestellt haben.</Text>
+            </View>
+          </View>
+        ) : null}
 
         <Section title="So komme ich darauf">
           {SOURCE_ORDER.map((source) => {
@@ -151,7 +166,11 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.cream },
   pad: { padding: 24 },
   content: { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 24 },
-  german: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink, marginTop: 8 },
+  german: { fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.muted, marginTop: 6 },
+  flex: { flex: 1 },
+  guests: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', marginTop: 12, padding: 14, borderRadius: radius.card, backgroundColor: colors.paper, borderWidth: 1, borderColor: '#ece9df' },
+  guestsTitle: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
+  guestsText: { fontFamily: fonts.body, fontSize: 12.5, lineHeight: 18, color: colors.muted, marginTop: 2 },
   statusBox: {
     marginTop: 18,
     backgroundColor: colors.paper,

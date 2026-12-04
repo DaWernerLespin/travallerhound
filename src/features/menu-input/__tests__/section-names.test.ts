@@ -19,7 +19,7 @@ describe('German section names', () => {
   });
 
   it('shows both names, or only French when unknown or identical', () => {
-    expect(sectionTitle('Plats')).toBe('Plats · Hauptgerichte');
+    expect(sectionTitle('Plats')).toBe('Hauptgerichte · Plats');
     expect(sectionTitle('Chez Mamie')).toBe('Chez Mamie');
     expect(sectionTitle('Cocktails')).toBe('Cocktails');
   });

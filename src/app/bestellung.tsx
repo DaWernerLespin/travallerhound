@@ -4,7 +4,6 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
-import { CollapsibleGroup } from '@/components/collapsible-group';
 import { FreeTextInput } from '@/components/free-text-input';
 import { Icon } from '@/components/icon';
 import { PrimaryButton } from '@/components/primary-button';
@@ -12,11 +11,14 @@ import { SafetyNotice } from '@/components/safety-notice';
 import { SpeakButton } from '@/components/speak-button';
 import { TopBar } from '@/components/top-bar';
 import { colors, fonts, radius } from '@/constants/theme';
-import { germanLabel } from '@/features/menu-input/german-label';
+import { germanLabel, germanTitle } from '@/features/menu-input/german-label';
+import type { MenuItem } from '@/features/menu-input/types';
 import { useMenuSession } from '@/features/menu-session/session-context';
 import { addCustomNote, findNote, isCustomNote, ORDER_NOTES, withNotes } from '@/features/order/notes';
 import { textTranslator } from '@/features/staff-chat';
 import { useVisitChat } from '@/features/staff-chat/use-visit-chat';
+
+const germanName = (item?: MenuItem) => (item ? germanTitle(item) : '');
 
 const back = () => (router.canGoBack() ? router.back() : router.replace('/analysis'));
 
@@ -140,6 +142,9 @@ export default function OrderListScreen() {
             <Icon name="check" size={22} color={colors.green} />
             <View style={styles.flex}>
               <Text style={styles.bannerTitle}>Bestellt. Guten Appetit!</Text>
+              <Text style={styles.bannerText}>
+                Alles, was du bestellt hast, hat das Personal für dich bestätigt. Genieß dein Essen ganz entspannt!
+              </Text>
               {!watched && <Text style={styles.bannerText}>Ohne Überwachung. Deine Begleitung ist für dich da.</Text>}
             </View>
           </View>
@@ -147,9 +152,17 @@ export default function OrderListScreen() {
 
         <Group title="Noch mit dem Personal klären" ids={pending} itemOf={chat.itemOf} />
         {dropped.length > 0 && (
-          <CollapsibleGroup title={`${dropped.length} ${dropped.length === 1 ? 'Gericht' : 'Gerichte'} nicht bestellbar`}>
-            <Group ids={dropped} itemOf={chat.itemOf} muted />
-          </CollapsibleGroup>
+          <View style={styles.group}>
+            <Text style={styles.groupTitle}>
+              Aus Sicherheitsgründen nicht bestellbar ({dropped.length})
+            </Text>
+            {dropped.map((id) => (
+              <Text key={id} style={styles.groupItem}>
+                {germanName(chat.itemOf(id))}
+                <Text style={styles.reason}> · {chat.reasonOf(id)}</Text>
+              </Text>
+            ))}
+          </View>
         )}
         <Group title="Bereits bestellt" ids={ordered} itemOf={chat.itemOf} notes={chat.notes} />
       </ScrollView>
@@ -166,7 +179,14 @@ export default function OrderListScreen() {
         </Pressable>
       </View>
 
-      <SafetyNotice visible={noticeVisible} onCancel={() => setNoticeVisible(false)} onConfirm={() => order(true)} onSkip={() => order(false)} />
+      <SafetyNotice
+        visible={noticeVisible}
+        dishes={confirmed.map((id) => germanName(chat.itemOf(id)))}
+        checked={session.wishlist.length}
+        onCancel={() => setNoticeVisible(false)}
+        onConfirm={() => order(true)}
+        onSkip={() => order(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -180,7 +200,7 @@ function Group({
 }: {
   title?: string;
   ids: string[];
-  itemOf: (id: string) => { name: string } | undefined;
+  itemOf: (id: string) => MenuItem | undefined;
   muted?: boolean;
   notes?: Record<string, string[]>;
 }) {
@@ -190,7 +210,7 @@ function Group({
       {title && <Text style={styles.groupTitle}>{title}</Text>}
       {ids.map((id) => (
         <Text key={id} style={[styles.groupItem, muted && styles.groupItemMuted]}>
-          {withNotes(itemOf(id)?.name ?? '', notes[id] ?? [], 'de')}
+          {withNotes(germanName(itemOf(id)), notes[id] ?? [], 'de')}
         </Text>
       ))}
     </View>
@@ -224,6 +244,7 @@ const styles = StyleSheet.create({
   group: { marginTop: 8, gap: 4 },
   groupTitle: { fontFamily: fonts.display, fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase', color: colors.muted },
   groupItem: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.ink },
+  reason: { fontFamily: fonts.body, fontSize: 12.5, color: colors.muted },
   groupItemMuted: { color: colors.muted, textDecorationLine: 'line-through' },
   footer: { paddingHorizontal: 16, paddingBottom: 14, paddingTop: 8, gap: 8 },
   addLink: { alignItems: 'center', paddingVertical: 6 },

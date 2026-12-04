@@ -6,6 +6,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChatBubble } from '@/components/chat-bubble';
 import { FreeTextInput } from '@/components/free-text-input';
 import { Icon } from '@/components/icon';
+import { PrimaryButton } from '@/components/primary-button';
+import { SafetyNotice } from '@/components/safety-notice';
 import { FEATURES } from '@/constants/features';
 import { colors, fonts, radius } from '@/constants/theme';
 import { germanLabel } from '@/features/menu-input/german-label';
@@ -33,6 +35,7 @@ export default function VisitChatScreen() {
   const chat = useVisitChat();
   const scrollRef = useRef<ScrollViewInstance>(null);
   const [picking, setPicking] = useState(false);
+  const [noticeVisible, setNoticeVisible] = useState(false);
   const { pending, confirmed, dropped, ordered } = chat.overview;
   const total = chat.wishlist.length;
   const allChecked = total > 0 && pending.length === 0;
@@ -82,12 +85,11 @@ export default function VisitChatScreen() {
           <Message key={message.id} message={message} name={message.itemId ? germanName(chat.itemOf(message.itemId)) : undefined} notes={message.itemId ? chat.notes[message.itemId] : undefined} />
         ))}
         {chat.staffTyping && <Text style={styles.typing}>Personal antwortet …</Text>}
-        {allChecked && !staffMode && (
-          <Text style={styles.summary}>
-            {total === ordered.length
-              ? 'Alles bestellt. Guten Appetit!'
-              : `${total === 1 ? 'Das Gericht ist geklärt.' : `Alle ${total} Gerichte geklärt: ${confirmed.length + ordered.length} sicher, ${dropped.length} nicht sicher.`}${confirmed.length > 0 ? ' Weiter oben rechts zur Bestellliste.' : ''}`}
-          </Text>
+        {allChecked && !staffMode && (confirmed.length > 0 || (dropped.length > 0 && ordered.length === 0)) && (
+          <Summary
+            confirmed={confirmed.map((id) => germanName(chat.itemOf(id)) ?? '')}
+            dropped={dropped.map((id) => ({ name: germanName(chat.itemOf(id)) ?? '', reason: chat.reasonOf(id) }))}
+          />
         )}
       </ScrollView>
 
@@ -95,7 +97,44 @@ export default function VisitChatScreen() {
         <StaffPanel key={chat.activeQuestion?.id ?? 'free'} replies={chat.staffReplies} onReply={chat.reply} onFreeText={chat.replyFree} />
       ) : (
         <View style={styles.dock}>
-          {chat.focus && (
+          {orderReady && (
+            <>
+              <PrimaryButton label={`Jetzt bestellen (${confirmed.length})`} icon="check" onPress={() => setNoticeVisible(true)} />
+              <View style={styles.links}>
+                <Pressable onPress={() => router.push('/bestellung')} hitSlop={8} accessibilityRole="button">
+                  <Text style={styles.add}>Hinweise bearbeiten</Text>
+                </Pressable>
+                <Pressable onPress={() => router.push('/analysis')} hitSlop={8} accessibilityRole="button">
+                  <Text style={styles.add}>+ Weitere Gerichte</Text>
+                </Pressable>
+              </View>
+            </>
+          )}
+          {chat.kitchenStep && (
+            <>
+              <View style={styles.now}>
+                <Text style={styles.nowLabel}>ZUERST</Text>
+                <View style={styles.flex}>
+                  <Text style={styles.nowName}>Fragen zur Küche</Text>
+                  <Text style={styles.nowGerman}>Einmal für alle Gerichte</Text>
+                </View>
+              </View>
+              <View style={styles.chips}>
+                {chat.openQuestions.map((question) => (
+                  <Pressable
+                    key={question.id}
+                    onPress={() => chat.ask(question)}
+                    disabled={chat.staffTyping}
+                    style={({ pressed }) => [styles.chip, (pressed || chat.staffTyping) && styles.pressed]}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.chipText}>{question.label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </>
+          )}
+          {chat.focus && !chat.kitchenStep && (
             <>
               <Pressable
                 onPress={() => pending.length > 1 && setPicking((value) => !value)}
@@ -158,6 +197,7 @@ export default function VisitChatScreen() {
               )}
             </>
           )}
+          {!orderReady && (
           <FreeTextInput
             enabled={FEATURES.freeChat && !chat.staffTyping}
             placeholder={FEATURES.freeChat ? 'Eigene Frage auf Deutsch schreiben' : 'Freie Nachricht · bald verfügbar'}
@@ -165,11 +205,29 @@ export default function VisitChatScreen() {
             errorLabel="Übersetzung fehlgeschlagen. Bitte erneut versuchen."
             onSend={chat.askFree}
           />
-          <Pressable onPress={() => router.push('/analysis')} hitSlop={8} accessibilityRole="button">
-            <Text style={styles.add}>+ Weitere Gerichte hinzufügen</Text>
-          </Pressable>
+          )}
+          {!orderReady && (
+            <Pressable onPress={() => router.push('/analysis')} hitSlop={8} accessibilityRole="button">
+              <Text style={styles.add}>+ Weitere Gerichte hinzufügen</Text>
+            </Pressable>
+          )}
         </View>
       )}
+
+      <SafetyNotice
+        visible={noticeVisible}
+        dishes={confirmed.map((id) => germanName(chat.itemOf(id)) ?? '')}
+        checked={total}
+        onCancel={() => setNoticeVisible(false)}
+        onConfirm={() => {
+          setNoticeVisible(false);
+          void chat.orderAll();
+        }}
+        onSkip={() => {
+          setNoticeVisible(false);
+          void chat.orderAll();
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -182,6 +240,19 @@ function segmentStyle(state: WishState, current: boolean) {
 
 /** Chat message: result cards for dishes, bubbles otherwise (the intro to the staff is shown in full). */
 function Message({ message, name, notes }: { message: ChatMessage; name?: string; notes?: string[] }) {
+  if (message.kind === 'done') {
+    return (
+      <View style={styles.done}>
+        <View style={[styles.resultIcon, { backgroundColor: colors.green }]}>
+          <Icon name="check" size={15} color={colors.white} />
+        </View>
+        <View style={styles.flex}>
+          <Text style={styles.resultTitle}>Bestellt. Guten Appetit!</Text>
+          <Text style={styles.resultText}>{message.de}</Text>
+        </View>
+      </View>
+    );
+  }
   if (message.kind === 'safe' || message.kind === 'unsafe') {
     const safe = message.kind === 'safe';
     return (
@@ -191,16 +262,57 @@ function Message({ message, name, notes }: { message: ChatMessage; name?: string
         </View>
         <View style={styles.flex}>
           <Text style={styles.resultTitle}>
-            {name ?? 'Gericht'} ist {safe ? 'sicher' : 'nicht sicher'}
+            {safe ? `${name ?? 'Gericht'}: bestellbar` : `Nicht bestellbar: ${name ?? 'Gericht'}`}
           </Text>
           <Text style={styles.resultText}>
-            {safe ? withNotes('Auf der Bestellliste', notes ?? [], 'de').replace('Bestellliste, ', 'Bestellliste · ') : message.de}
+            {safe
+              ? withNotes('Auf der Bestellliste', notes ?? [], 'de').replace('Bestellliste, ', 'Bestellliste · ')
+              : `Aus Sicherheitsgründen. ${message.de}`}
           </Text>
         </View>
       </View>
     );
   }
   return <ChatBubble side={message.side} fr={message.fr} de={message.de} free={message.free} />;
+}
+
+/**
+ * Once every dish is checked: what can be ordered, and what not, each with a short reason.
+ */
+function Summary({ confirmed, dropped }: { confirmed: string[]; dropped: { name: string; reason: string }[] }) {
+  return (
+    <View style={styles.summaryCard}>
+      <Text style={styles.summaryTitle}>Alle Gerichte geklärt</Text>
+      {confirmed.length > 0 && (
+        <>
+          <Text style={styles.summaryLabel}>Bestellbar</Text>
+          {confirmed.map((name) => (
+            <View key={name} style={styles.summaryRow}>
+              <Icon name="check" size={14} color={colors.green} />
+              <Text style={styles.summaryName}>{name}</Text>
+            </View>
+          ))}
+        </>
+      )}
+      {dropped.length > 0 && (
+        <>
+          <Text style={styles.summaryLabel}>
+            Aus Sicherheitsgründen {dropped.length === 1 ? 'ist dieses Gericht' : 'sind diese Gerichte'} nicht bestellbar
+          </Text>
+          {dropped.map((dish) => (
+            <View key={dish.name} style={styles.summaryRow}>
+              <Icon name="close" size={14} color={colors.red} />
+              <Text style={styles.summaryName}>
+                {dish.name}
+                <Text style={styles.summaryReason}> · {dish.reason}</Text>
+              </Text>
+            </View>
+          ))}
+        </>
+      )}
+      {confirmed.length === 0 && <Text style={styles.summaryReason}>Wähle auf der Karte ein anderes Gericht und frag erneut.</Text>}
+    </View>
+  );
 }
 
 /** After a free-text answer, free text never rates a dish: the traveller decides themselves. */
@@ -326,6 +438,14 @@ const styles = StyleSheet.create({
   resultTitle: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
   resultText: { fontFamily: fonts.body, fontSize: 12.5, lineHeight: 17, color: colors.ink, marginTop: 2 },
   typing: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.muted, marginVertical: 4, marginLeft: 4 },
+  links: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4 },
+  done: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', borderRadius: radius.card, backgroundColor: colors.greenSoft, padding: 14, marginVertical: 6 },
+  summaryCard: { borderRadius: radius.card, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.paper, padding: 14, gap: 6, marginTop: 6 },
+  summaryTitle: { fontFamily: fonts.display, fontSize: 15, color: colors.ink },
+  summaryLabel: { fontFamily: fonts.display, fontSize: 10.5, letterSpacing: 1.2, textTransform: 'uppercase', color: colors.muted, marginTop: 6 },
+  summaryRow: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
+  summaryName: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 13.5, lineHeight: 19, color: colors.ink },
+  summaryReason: { fontFamily: fonts.body, fontSize: 12.5, color: colors.muted },
   summary: { alignSelf: 'center', textAlign: 'center', fontFamily: fonts.bodyMedium, fontSize: 12, lineHeight: 17, color: colors.muted, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.paper, paddingVertical: 6, paddingHorizontal: 12, marginTop: 6 },
   dock: { backgroundColor: colors.paper, borderTopWidth: 1, borderTopColor: colors.line, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 12, gap: 8 },
   now: { flexDirection: 'row', alignItems: 'center', gap: 8 },

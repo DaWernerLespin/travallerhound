@@ -52,3 +52,17 @@ Decisions made while building without the team present. Each one is easy to chan
 ## Not verified
 - Not tested on a real phone (built and checked via Android bundle export, TypeScript, lint, unit tests,
   and screenshots of the web build). Camera and file upload were not tested on a device.
+
+## M4: interface and experience (branch `m4-ui`)
+Based on Jana's feedback on M3 and Daniel's list (see project doc `claude/M4_context.md`).
+- **German first** everywhere except the chat and the "Pour le personnel" card (the staff reads those): dish list, dish detail, section names ("Vorspeisen · Entrées"), result cards.
+- **Dish list like a delivery app:** search (German or French), section tabs that jump and follow the scroll, list button with all sections, filter sheet (sort: "Beste Chancen zuerst" or "Wie auf der Karte"; hide unsuitable dishes). Sections are no longer collapsible.
+- **Labels** (one place: `constants/status.ts`): Nicht geeignet / Erst klären / Gute Chance / Bestellbar. Every dish card shows one short line why (`dish-rating/short-reason.ts`).
+- **Feedback from other allergic guests** ("14 Allergiker:innen haben das hier gegessen"): DEMO DATA, flag `FEATURES.communityFeedback`. Only for dishes the demo staff of that restaurant would confirm, fixed number per dish (`features/community/guests.ts`).
+- **First use:** 3-step onboarding on the start screen ("So hilft dir Bruno" opens it again) and the Wunschliste tip on the dish list. Remembered in localStorage on the web, in memory on native (`lib/first-use.ts`).
+- **Profile:** "Auch Spuren und Kreuzkontamination" shown next to the two allergies.
+- **General kitchen questions once per visit:** peanuts/peanut oil, lupin flour, any contact. Only "never" settles the matching dish questions for every dish (`effectiveVerdict`); "yes" or "don't know" leaves them open. A dish's own answer always wins. The demo staff answer them too (`persona.kitchen`); every demo restaurant still ends with exactly the same orderable dishes as before (test).
+- **Contact instead of "cross-contamination":** the dish question is "Ist X jemals mit Erdnüssen oder Lupinenmehl in Kontakt gekommen?", answers worded so yes/no can't be misread.
+- **Shorter intro** to the staff (no compliments, no emergency medicine sentence).
+- **Not orderable:** result card "Nicht bestellbar: X · Aus Sicherheitsgründen. <reason>"; summary card when all dishes are checked; Bestellliste lists them with reasons.
+- **Order from the chat:** once everything is checked, "Jetzt bestellen" sits in the chat; one sheet with a recap ("Wir haben zusammen N Gerichte geprüft …") and the monitoring notice (kept, shortened); then the order goes into the chat with a closing card "Bestellt. Guten Appetit!". The Bestellliste screen stays for notes.

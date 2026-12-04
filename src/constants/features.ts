@@ -11,4 +11,6 @@ export const FEATURES = {
   freeChat: true,
   /** Demo restaurants: the staff screen offers the answer prepared for that restaurant (features/staff-chat/demo-staff.ts). */
   demoStaff: true,
+  /** Per dish: how many other allergic travellers ate it here. Demo data only (features/community/guests.ts). */
+  communityFeedback: true,
 } as const;

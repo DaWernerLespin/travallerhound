@@ -7,10 +7,24 @@ import { baseRating, useMenuSession, useRatings } from '@/features/menu-session/
 import { findNote, withNotes } from '@/features/order/notes';
 import { focusDish, orderOverview, type WishState } from '@/features/order/order-state';
 
-import { applyReply, buildChecklist, buildQuestions, isAnswered, isFinalReply } from './conversation';
+import { shortReason } from '@/features/dish-rating/short-reason';
+
+import {
+  applyKitchenReply,
+  applyReply,
+  buildChecklist,
+  buildKitchenQuestions,
+  buildQuestions,
+  effectiveVerdict,
+  isAnswered,
+  isFinalReply,
+  isKitchenAnswered,
+} from './conversation';
 import { staffPersona } from './demo-staff';
 import { staffReplySource, textTranslator, translator } from './index';
 import type { ChatMessage, Phrase, Question, StaffReply } from './types';
+
+const KITCHEN_QUESTIONS = buildKitchenQuestions();
 
 /** True if the staff answered in free text, or answered a free-text question, about this dish. */
 export function hadFreeAnswer(messages: ChatMessage[], itemId: string): boolean {
@@ -55,22 +69,30 @@ export function useVisitChat({ active = true }: { active?: boolean } = {}) {
 
   const itemsById = useMemo(() => new Map(session.items.map((item) => [item.id, item])), [session.items]);
   // Questions come from the rating *before* staff answers, so they don't disappear once answered.
-  const questionsById = useMemo(() => {
-    const map = new Map<string, Question[]>();
+  const { questionsById, findingsById } = useMemo(() => {
+    const questions = new Map<string, Question[]>();
+    const findings = new Map<string, ReturnType<typeof baseRating>['findings']>();
     for (const id of session.wishlist) {
       const item = itemsById.get(id);
-      if (item) map.set(id, buildQuestions(item.name, baseRating(item).findings));
+      if (!item) continue;
+      const base = baseRating(item).findings;
+      findings.set(id, base);
+      questions.set(id, buildQuestions(item.name, base));
     }
-    return map;
+    return { questionsById: questions, findingsById: findings };
   }, [session.wishlist, itemsById]);
 
-  const openQuestionsOf = (id: string) =>
-    (questionsById.get(id) ?? []).filter((q) => !isAnswered(q, session.verdicts[id] ?? EMPTY_VERDICT));
+  /** The dish's answers plus what the general kitchen answers already settle for it. */
+  const verdictOf = (id: string) => effectiveVerdict(session.verdicts[id] ?? EMPTY_VERDICT, session.kitchen, findingsById.get(id) ?? []);
+  const openQuestionsOf = (id: string) => (questionsById.get(id) ?? []).filter((q) => !isAnswered(q, verdictOf(id)));
   const openCounts = Object.fromEntries(session.wishlist.map((id) => [id, openQuestionsOf(id).length]));
   const overview = orderOverview(session.wishlist, ratings, openCounts, session.ordered);
   const focusId = focusDish(overview.pending, session.focusId);
   const focus = focusId ? itemsById.get(focusId) : undefined;
   const verdict = focusId ? (session.verdicts[focusId] ?? EMPTY_VERDICT) : EMPTY_VERDICT;
+  /** General kitchen questions come first, once per visit, as soon as there is a dish to check. */
+  const openKitchen = KITCHEN_QUESTIONS.filter((q) => !isKitchenAnswered(q, session.kitchen));
+  const kitchenStep = openKitchen.length > 0 && overview.pending.length > 0;
 
   const send = async (side: 'traveler' | 'staff', phrase: Phrase, itemId?: string, kind?: ChatMessage['kind']) => {
     const [fr, de] = await Promise.all([translator.render(phrase, 'fr'), translator.render(phrase, 'de')]);
@@ -103,8 +125,9 @@ export function useVisitChat({ active = true }: { active?: boolean } = {}) {
       announced.current.set(id, state);
       const item = itemsById.get(id);
       if (!item) continue;
+      const rating = ratings[id];
       if (state === 'confirmed') result('safe', 'Auf der Bestellliste', id);
-      else result('unsafe', `${ratings[id]?.reason ?? ''} Nicht bestellbar.`.trim(), id);
+      else result('unsafe', rating ? shortReason(rating, item) : 'Nicht sicher', id);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [overview.confirmed.join(), overview.dropped.join()]);
@@ -115,6 +138,11 @@ export function useVisitChat({ active = true }: { active?: boolean } = {}) {
   const [staffTyping, setStaffTyping] = useState(false);
 
   const answer = async (question: Question, staffReply: StaffReply, noteId?: string) => {
+    if (question.topic === 'kitchen') {
+      await send('staff', staffReply.phrase);
+      session.setKitchen(applyKitchenReply(session.kitchen, question, staffReply));
+      return;
+    }
     if (!focusId) return;
     const picked = noteId ? findNote(noteId) : undefined;
     const phrase = picked ? { ...staffReply.phrase, params: { noteDe: picked.de, noteFr: picked.fr } } : staffReply.phrase;
@@ -124,7 +152,22 @@ export function useVisitChat({ active = true }: { active?: boolean } = {}) {
   };
 
   const ask = async (question: Question) => {
-    if (!focus || staffTyping) return;
+    if (staffTyping) return;
+    if (question.topic === 'kitchen') {
+      await send('traveler', question.phrase);
+      const replyId = persona && question.kitchen ? persona.kitchen[question.kitchen] : undefined;
+      const scriptedReply = replyId && staffReplySource.repliesFor(question).find((r) => r.id === replyId);
+      if (scriptedReply) {
+        setStaffTyping(true);
+        await new Promise((resolve) => setTimeout(resolve, VIRTUAL_STAFF_DELAY_MS));
+        await answer(question, scriptedReply);
+        setStaffTyping(false);
+        return;
+      }
+      setActiveQuestion(question);
+      return;
+    }
+    if (!focus) return;
     await send('traveler', question.phrase, focus.id);
     const scripted = persona?.answer({ question, item: focus, findings: baseRating(focus).findings });
     const scriptedReply = scripted && staffReplySource.repliesFor(question).find((r) => r.id === scripted.replyId);
@@ -195,6 +238,16 @@ export function useVisitChat({ active = true }: { active?: boolean } = {}) {
       ids.map((id) => `\n• ${withNotes(orderName(itemsById.get(id), language), session.notes[id] ?? [], language)}`).join('');
     await send('traveler', { id: 'order_list', params: { listDe: list('de'), listFr: list('fr') } });
     session.markOrdered(ids);
+    // Last word: a short recap of what was checked together, for a calm meal.
+    const checked = session.wishlist.length;
+    const dishes = ids.length === 1 ? 'ein Gericht' : `${ids.length} Gerichte`;
+    session.addMessage({
+      id: nextId(),
+      side: 'system',
+      fr: '',
+      de: `Wir haben zusammen ${checked} ${checked === 1 ? 'Gericht' : 'Gerichte'} geprüft und mit dem Personal geklärt. Du hast ${dishes} bestellt, die das Personal für dich bestätigt hat. Genieß dein Essen ganz entspannt!`,
+      kind: 'done',
+    });
   };
 
   const itemOf = (id: string): MenuItem | undefined => itemsById.get(id);
@@ -207,8 +260,16 @@ export function useVisitChat({ active = true }: { active?: boolean } = {}) {
     overview,
     focus,
     focusRating: focusId ? ratings[focusId] : undefined,
-    openQuestions: focusId ? openQuestionsOf(focusId) : [],
-    checklist: focusId ? buildChecklist(questionsById.get(focusId) ?? [], verdict) : [],
+    /** True while the general kitchen questions are still open: the dock asks those first. */
+    kitchenStep,
+    openQuestions: kitchenStep ? openKitchen : focusId ? openQuestionsOf(focusId) : [],
+    checklist: focusId ? buildChecklist(questionsById.get(focusId) ?? [], verdictOf(focusId)) : [],
+    /** Short German reason for a dish's status (e.g. why it can't be ordered). */
+    reasonOf: (id: string) => {
+      const item = itemsById.get(id);
+      const rating = ratings[id];
+      return item && rating ? shortReason(rating, item) : '';
+    },
     activeQuestion,
     /** The phone is with the staff (quick question or free-text question). */
     staffMode,
