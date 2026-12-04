@@ -238,16 +238,6 @@ export function useVisitChat({ active = true }: { active?: boolean } = {}) {
       ids.map((id) => `\n• ${withNotes(orderName(itemsById.get(id), language), session.notes[id] ?? [], language)}`).join('');
     await send('traveler', { id: 'order_list', params: { listDe: list('de'), listFr: list('fr') } });
     session.markOrdered(ids);
-    // Last word: a short recap of what was checked together, for a calm meal.
-    const checked = session.wishlist.length;
-    const dishes = ids.length === 1 ? 'ein Gericht' : `${ids.length} Gerichte`;
-    session.addMessage({
-      id: nextId(),
-      side: 'system',
-      fr: '',
-      de: `Wir haben zusammen ${checked} ${checked === 1 ? 'Gericht' : 'Gerichte'} geprüft und mit dem Personal geklärt. Du hast ${dishes} bestellt, die das Personal für dich bestätigt hat. Genieß dein Essen ganz entspannt!`,
-      kind: 'done',
-    });
   };
 
   const itemOf = (id: string): MenuItem | undefined => itemsById.get(id);

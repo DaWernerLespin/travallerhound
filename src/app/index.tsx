@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -11,12 +12,14 @@ import { PrimaryButton } from '@/components/primary-button';
 import { colors, fonts } from '@/constants/theme';
 import { DISHES } from '@/features/dish-db/data/dishes';
 import { INGREDIENTS } from '@/features/dish-db/data/ingredients';
-import { useFirstUse } from '@/lib/first-use';
 
-const ALLERGIES: { allergen: Allergen; label: string }[] = [
-  { allergen: 'peanut', label: 'Erdnussallergie' },
-  { allergen: 'lupin', label: 'Lupinenallergie' },
+/** Part of each allergy: even traces and contact in the kitchen count (not a separate profile item). */
+const ALLERGIES: { allergen: Allergen; label: string; traces: boolean }[] = [
+  { allergen: 'peanut', label: 'Erdnussallergie', traces: true },
+  { allergen: 'lupin', label: 'Lupinenallergie', traces: true },
 ];
+
+const HOW_IT_WORKS = 'So funktioniert TravAllerHound';
 
 // Trust signals. The certification is a concept for the course prototype: a real release would be certified first.
 /** Every name the app recognises for an ingredient (main name + alternative names). */
@@ -31,7 +34,7 @@ const TRUST = [
 
 /** Start: the only screen with the profile (name, allergies). Light like every other screen. */
 export default function WelcomeScreen() {
-  const [intro, closeIntro, showIntro] = useFirstUse('onboarding');
+  const [intro, setIntro] = useState(false);
   return (
     <SafeAreaView style={styles.screen}>
       <StatusBar style="dark" />
@@ -53,17 +56,15 @@ export default function WelcomeScreen() {
           Ich bin <Text style={styles.highlight}>Bruno</Text>, deine Spürnase für Frankreich
         </Text>
         <View style={styles.badges}>
-          {ALLERGIES.map(({ allergen, label }) => (
+          {ALLERGIES.map(({ allergen, label, traces }) => (
             <View key={allergen} style={styles.badge}>
               <AllergenIcon allergen={allergen} size={18} color={colors.brand} />
-              <Text style={styles.badgeText}>{label}</Text>
+              <View>
+                <Text style={styles.badgeText}>{label}</Text>
+                {traces && <Text style={styles.badgeSub}>inkl. Spuren und Kreuzkontamination</Text>}
+              </View>
             </View>
           ))}
-          {/* Part of the profile: even traces and contact in the kitchen count. */}
-          <View style={styles.badge}>
-            <Icon name="contact" size={18} color={colors.brand} />
-            <Text style={styles.badgeText}>Auch Spuren und Kreuzkontamination</Text>
-          </View>
         </View>
       </View>
 
@@ -77,11 +78,11 @@ export default function WelcomeScreen() {
       </View>
       <View style={styles.footer}>
         <PrimaryButton label="Speisekarte prüfen" onPress={() => router.push('/menu')} />
-        <Pressable onPress={showIntro} hitSlop={8} accessibilityRole="button" style={styles.howLink}>
-          <Text style={styles.howText}>So hilft dir Bruno</Text>
+        <Pressable onPress={() => setIntro(true)} hitSlop={8} accessibilityRole="button" style={styles.howLink}>
+          <Text style={styles.howText}>{HOW_IT_WORKS}</Text>
         </Pressable>
       </View>
-      <Onboarding visible={intro} onDone={closeIntro} />
+      <Onboarding visible={intro} onDone={() => setIntro(false)} />
     </SafeAreaView>
   );
 }
@@ -111,6 +112,7 @@ const styles = StyleSheet.create({
     paddingRight: 11,
   },
   badgeText: { fontFamily: fonts.bodyBold, fontSize: 12.5, color: colors.ink },
+  badgeSub: { fontFamily: fonts.body, fontSize: 10.5, color: colors.muted, marginTop: 1 },
   trust: { paddingHorizontal: 24, paddingBottom: 16, gap: 8 },
   trustRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   trustText: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 13, lineHeight: 18, color: colors.muted },

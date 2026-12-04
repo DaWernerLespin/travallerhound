@@ -76,8 +76,8 @@ export type ChatMessage = {
   de: string;
   /** Dish the message is about (none for the intro or the order). */
   itemId?: string;
-  /** intro = allergy explanation; safe/unsafe = result card for the dish; summary = all dishes checked; done = ordered. */
-  kind?: 'intro' | 'safe' | 'unsafe' | 'summary' | 'done';
+  /** intro = allergy explanation (shown collapsed); safe/unsafe = result card for the dish. */
+  kind?: 'intro' | 'safe' | 'unsafe';
   /** Typed as free text and machine-translated (DeepL). */
   free?: boolean;
 };

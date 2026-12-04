@@ -10,7 +10,7 @@ import { PrimaryButton } from '@/components/primary-button';
 import { SafetyNotice } from '@/components/safety-notice';
 import { SpeakButton } from '@/components/speak-button';
 import { TopBar } from '@/components/top-bar';
-import { colors, fonts, radius } from '@/constants/theme';
+import { colors, fonts } from '@/constants/theme';
 import { germanLabel, germanTitle } from '@/features/menu-input/german-label';
 import type { MenuItem } from '@/features/menu-input/types';
 import { useMenuSession } from '@/features/menu-session/session-context';
@@ -31,13 +31,13 @@ export default function OrderListScreen() {
   const chat = useVisitChat({ active: false });
   const { pending, confirmed, dropped, ordered } = chat.overview;
   const [noticeVisible, setNoticeVisible] = useState(false);
-  const [watched, setWatched] = useState<boolean | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
 
+  /** Ordering ends the visit: the "Bestellt" screen replaces the Bestellliste, nothing comes after it. */
   const order = async (watch: boolean) => {
     setNoticeVisible(false);
-    setWatched(watch);
     await chat.orderAll();
+    router.replace({ pathname: '/bestellt', params: { watch: watch ? '1' : '0' } });
   };
   /** The traveller's own note in German, translated to French for the staff. Throws if translation fails. */
   const addOwnNote = async (itemId: string, de: string) => {
@@ -137,19 +137,6 @@ export default function OrderListScreen() {
           </View>
         )}
 
-        {watched !== null && confirmed.length === 0 && ordered.length > 0 && (
-          <View style={styles.banner}>
-            <Icon name="check" size={22} color={colors.green} />
-            <View style={styles.flex}>
-              <Text style={styles.bannerTitle}>Bestellt. Guten Appetit!</Text>
-              <Text style={styles.bannerText}>
-                Alles, was du bestellt hast, hat das Personal für dich bestätigt. Genieß dein Essen ganz entspannt!
-              </Text>
-              {!watched && <Text style={styles.bannerText}>Ohne Überwachung. Deine Begleitung ist für dich da.</Text>}
-            </View>
-          </View>
-        )}
-
         <Group title="Noch mit dem Personal klären" ids={pending} itemOf={chat.itemOf} />
         {dropped.length > 0 && (
           <View style={styles.group}>
@@ -179,14 +166,7 @@ export default function OrderListScreen() {
         </Pressable>
       </View>
 
-      <SafetyNotice
-        visible={noticeVisible}
-        dishes={confirmed.map((id) => germanName(chat.itemOf(id)))}
-        checked={session.wishlist.length}
-        onCancel={() => setNoticeVisible(false)}
-        onConfirm={() => order(true)}
-        onSkip={() => order(false)}
-      />
+      <SafetyNotice visible={noticeVisible} onCancel={() => setNoticeVisible(false)} onConfirm={() => order(true)} onSkip={() => order(false)} />
     </SafeAreaView>
   );
 }
@@ -238,9 +218,6 @@ const styles = StyleSheet.create({
   noteChipOn: { backgroundColor: colors.cream, borderColor: colors.cream },
   noteChipText: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.cream },
   noteChipTextOn: { color: colors.ink },
-  banner: { flexDirection: 'row', gap: 12, borderRadius: radius.card, padding: 14, backgroundColor: colors.greenSoft },
-  bannerTitle: { fontFamily: fonts.display, fontSize: 15, color: colors.ink },
-  bannerText: { fontFamily: fonts.body, fontSize: 13, lineHeight: 19, color: colors.ink, marginTop: 3 },
   group: { marginTop: 8, gap: 4 },
   groupTitle: { fontFamily: fonts.display, fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase', color: colors.muted },
   groupItem: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.ink },

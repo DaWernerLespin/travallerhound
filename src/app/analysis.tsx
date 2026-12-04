@@ -53,7 +53,7 @@ const matchesQuery = (query: string) => {
 /**
  * Analysis + safe menu in one: while scanning, dishes appear in menu order and resolve one by one.
  * Afterwards, like a delivery app: search, a row of section tabs that jump to each section and follow the scroll,
- * a list button with all sections, and a filter sheet (sorting, hide unsuitable dishes).
+ * and a filter sheet (sorting, hide unsuitable dishes).
  */
 export default function AnalysisScreen() {
   const { items, sourceLabel, menuId, wishlist, addToWishlist, removeFromWishlist } = useMenuSession();
@@ -64,7 +64,7 @@ export default function AnalysisScreen() {
   const [sort, setSort] = useState<DishSort>('safety');
   const [query, setQuery] = useState('');
   const [explain, setExplain] = useState(false);
-  const [sheet, setSheet] = useState<'sections' | 'filter' | null>(null);
+  const [filterOpen, setFilterOpen] = useState(false);
   const [tip, dismissTip] = useFirstUse('wishlist-tip');
 
   const listRef = useRef<ScrollViewInstance>(null);
@@ -103,7 +103,6 @@ export default function AnalysisScreen() {
   const filterCount = (hideRisk ? 1 : 0) + (sort !== 'safety' ? 1 : 0);
 
   const jumpTo = (title: string) => {
-    setSheet(null);
     setActive(title);
     const y = sectionY.current.get(title);
     if (y === undefined) return;
@@ -163,7 +162,7 @@ export default function AnalysisScreen() {
               )}
             </View>
             <Pressable
-              onPress={() => setSheet('filter')}
+              onPress={() => setFilterOpen(true)}
               style={[styles.roundButton, filterCount > 0 && styles.roundButtonActive]}
               accessibilityRole="button"
               accessibilityLabel={`Filter und Sortierung${filterCount > 0 ? `, ${filterCount} aktiv` : ''}`}
@@ -171,7 +170,7 @@ export default function AnalysisScreen() {
               <Icon name="filter" size={18} color={filterCount > 0 ? colors.paper : colors.ink} />
             </Pressable>
           </View>
-          <View style={styles.tabsRow}>
+          <View>
             <ScrollView ref={tabsRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
               {groups.map((group) => {
                 const on = group.title === activeSection;
@@ -189,9 +188,6 @@ export default function AnalysisScreen() {
                 );
               })}
             </ScrollView>
-            <Pressable onPress={() => setSheet('sections')} style={styles.roundButton} accessibilityRole="button" accessibilityLabel="Alle Bereiche der Karte">
-              <Icon name="list" size={18} color={colors.ink} />
-            </Pressable>
           </View>
         </View>
       )}
@@ -274,16 +270,7 @@ export default function AnalysisScreen() {
         </View>
       )}
 
-      <Sheet visible={sheet === 'sections'} title="Bereiche der Karte" onClose={() => setSheet(null)}>
-        {groups.map((group) => (
-          <Pressable key={group.title} onPress={() => jumpTo(group.title)} style={styles.sheetRow} accessibilityRole="button">
-            <Text style={[styles.sheetRowText, group.title === activeSection && styles.sheetRowTextOn]}>{sectionTitle(group.title)}</Text>
-            <Text style={styles.sheetCount}>{group.entries.length}</Text>
-          </Pressable>
-        ))}
-      </Sheet>
-
-      <Sheet visible={sheet === 'filter'} title="Filter und Sortierung" onClose={() => setSheet(null)}>
+      <Sheet visible={filterOpen} title="Filter und Sortierung" onClose={() => setFilterOpen(false)}>
         <Text style={styles.sheetLabel}>Sortierung</Text>
         <Option label="Beste Chancen zuerst" on={sort === 'safety'} onPress={() => setSort('safety')} />
         <Option label="Wie auf der Karte" on={sort === 'menu'} onPress={() => setSort('menu')} />
@@ -295,7 +282,7 @@ export default function AnalysisScreen() {
           checkbox
         />
         <View style={styles.sheetDone}>
-          <PrimaryButton label="Fertig" icon="check" onPress={() => setSheet(null)} />
+          <PrimaryButton label="Fertig" icon="check" onPress={() => setFilterOpen(false)} />
         </View>
       </Sheet>
     </SafeAreaView>
@@ -408,7 +395,6 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
   },
   roundButtonActive: { backgroundColor: colors.ink, borderColor: colors.ink },
-  tabsRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   tabs: { gap: 4, paddingRight: 8 },
   tab: { borderRadius: 18, paddingVertical: 8, paddingHorizontal: 14 },
   tabOn: { backgroundColor: colors.ink },
@@ -439,10 +425,6 @@ const styles = StyleSheet.create({
   sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
   sheetTitle: { fontFamily: fonts.display, fontSize: 18, color: colors.ink },
   sheetBody: { flexGrow: 0 },
-  sheetRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: colors.line },
-  sheetRowText: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.ink },
-  sheetRowTextOn: { fontFamily: fonts.bodyBold },
-  sheetCount: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.muted },
   sheetLabel: { fontFamily: fonts.display, fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase', color: colors.muted, marginTop: 4, marginBottom: 2 },
   sheetLabelGap: { marginTop: 16 },
   sheetDone: { marginTop: 18 },

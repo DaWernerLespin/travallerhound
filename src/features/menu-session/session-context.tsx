@@ -73,8 +73,7 @@ export function sessionReducer(state: SessionState, action: Action): SessionStat
     case 'addMessage': {
       // The intro and each dish's result appear only once, even if they are triggered twice.
       const { kind, itemId } = action.message;
-      const once = kind === 'intro' || kind === 'safe' || kind === 'unsafe';
-      if (once && state.messages.some((m) => m.kind === kind && m.itemId === itemId)) return state;
+      if (kind && state.messages.some((m) => m.kind === kind && m.itemId === itemId)) return state;
       return { ...state, messages: [...state.messages, action.message] };
     }
     case 'setVerdict':

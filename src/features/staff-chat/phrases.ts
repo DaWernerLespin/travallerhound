@@ -9,9 +9,9 @@ const PHRASES: Record<string, Template> = {
   /** Sent once per restaurant visit, before the first question: severity + a friendly, grateful tone. */
   intro: {
     de: () =>
-      'Guten Tag! Ich habe eine schwere Allergie gegen Erdnüsse und Lupinen. Schon kleinste Spuren können einen lebensbedrohlichen allergischen Schock auslösen. Darf ich Ihnen ein paar kurze Fragen stellen? Vielen Dank!',
+      'Guten Tag! Ihre Karte sieht köstlich aus und ich würde sehr gerne bei Ihnen essen. Ich habe eine schwere Allergie gegen Erdnüsse und Lupinen: Schon kleinste Spuren können bei mir einen lebensbedrohlichen allergischen Schock auslösen. Ich habe ein Notfallmedikament dabei. Ich stelle Ihnen ein paar kurze Fragen zu den Gerichten. Vielen Dank für Ihre Hilfe!',
     fr: () =>
-      'Bonjour ! J’ai une allergie grave aux arachides et au lupin. Même des traces infimes peuvent provoquer un choc allergique mortel. Puis-je vous poser quelques questions rapides ? Merci beaucoup !',
+      'Bonjour ! Votre carte a l’air délicieuse et j’aimerais beaucoup manger chez vous. J’ai une allergie grave aux arachides et au lupin : même des traces infimes peuvent provoquer chez moi un choc allergique mortel. J’ai un médicament d’urgence sur moi. Je vais vous poser quelques questions rapides sur les plats. Merci beaucoup pour votre aide !',
   },
   // General questions, once per visit.
   ask_kitchen_peanut: {
