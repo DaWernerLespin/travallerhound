@@ -291,3 +291,9 @@ export const DEMO_MENUS: DemoMenu[] = [
   MAROCAIN_DESSERTS_MENU,
   GRANDE_BRASSERIE_MENU,
 ];
+
+/**
+ * The demo menus offered in the app's list (test set: nothing orderable, some, everything).
+ * The others stay in DEMO_MENUS: their links and QR codes (`/karte/<id>`) and the tests keep working.
+ */
+export const SHOWN_DEMO_MENUS: DemoMenu[] = [BRASSERIE_MENU, CHOUCHOU_MENU, BISTRO_SAISON_MENU];

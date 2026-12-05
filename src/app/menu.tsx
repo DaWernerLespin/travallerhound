@@ -10,7 +10,7 @@ import { MenuTextEntry } from '@/components/menu-text-entry';
 import { TopBar } from '@/components/top-bar';
 import { FEATURES } from '@/constants/features';
 import { colors, fonts, radius } from '@/constants/theme';
-import { DEMO_MENUS } from '@/features/menu-input/demo-menus';
+import { SHOWN_DEMO_MENUS } from '@/features/menu-input/demo-menus';
 import { useMenuInput } from '@/features/menu-input/use-menu-input';
 
 export default function MenuInputScreen() {
@@ -89,7 +89,7 @@ export default function MenuInputScreen() {
           <View style={styles.grip} />
           <Text style={styles.sheetTitle}>Demo-Karten</Text>
           <View style={styles.demoList}>
-            {DEMO_MENUS.map((menu, index) => (
+            {SHOWN_DEMO_MENUS.map((menu, index) => (
               <Pressable
                 key={menu.id}
                 onPress={() => {
