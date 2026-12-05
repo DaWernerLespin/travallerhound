@@ -43,7 +43,6 @@ export function DishCard({
   onToggleWish?: () => void;
   onPress: () => void;
 }) {
-  const sub = [original, price && `${price} €`].filter(Boolean).join(' · ');
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.card, pressed && styles.pressed]} accessibilityRole="button">
       <Text style={styles.number}>{String(number).padStart(2, '0')}</Text>
@@ -51,10 +50,20 @@ export function DishCard({
         <Text style={styles.title} numberOfLines={2}>
           {title}
         </Text>
-        {sub ? (
-          <Text style={styles.subtitle} numberOfLines={1}>
-            {sub}
-          </Text>
+        {original || price ? (
+          // Only the French name gets cut when it is long; the price always stays visible.
+          <View style={styles.subRow}>
+            {original ? (
+              <Text style={[styles.subtitle, styles.shrink]} numberOfLines={1}>
+                {original}
+              </Text>
+            ) : null}
+            {price ? (
+              <Text style={[styles.subtitle, styles.price]} numberOfLines={1}>
+                {`${original ? '\u00a0· ' : ''}${price}\u00a0€`}
+              </Text>
+            ) : null}
+          </View>
         ) : null}
         {checking ? (
           <Text style={[styles.reason, { color: colors.red }]} numberOfLines={1}>
@@ -111,6 +120,9 @@ const styles = StyleSheet.create({
   number: { width: 22, fontFamily: fonts.display, fontSize: 12, color: colors.muted, alignSelf: 'flex-start', marginTop: 2 },
   copy: { flex: 1, gap: 2 },
   title: { fontFamily: fonts.displayBold, fontSize: 14.5, color: colors.ink },
+  subRow: { flexDirection: 'row', alignItems: 'baseline' },
+  shrink: { flexShrink: 1 },
+  price: { flexShrink: 0 },
   subtitle: { fontFamily: fonts.body, fontSize: 12, color: colors.muted },
   reason: { fontFamily: fonts.bodyMedium, fontSize: 12, lineHeight: 16, marginTop: 2 },
   guests: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 3 },
