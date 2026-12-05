@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -19,7 +19,8 @@ import { DishCard } from '@/components/dish-card';
 import { Icon } from '@/components/icon';
 import { PrimaryButton } from '@/components/primary-button';
 import { RatingExplainer } from '@/components/rating-explainer';
-import { ScanArea } from '@/components/scan-area';
+import { ScanWheel } from '@/components/scan-wheel';
+import { SectionTabs } from '@/components/section-tabs';
 import { TopBar } from '@/components/top-bar';
 import { colors, fonts, radius } from '@/constants/theme';
 import { guestsWhoAte } from '@/features/community/guests';
@@ -68,9 +69,7 @@ export default function AnalysisScreen() {
   const [tip, dismissTip] = useFirstUse('wishlist-tip');
 
   const listRef = useRef<ScrollViewInstance>(null);
-  const tabsRef = useRef<ScrollViewInstance>(null);
   const sectionY = useRef(new Map<string, number>());
-  const tabX = useRef(new Map<string, number>());
   /** While jumping to a section, the scroll position must not switch the active tab back. */
   const jumping = useRef(false);
   const [active, setActive] = useState<string | null>(null);
@@ -80,13 +79,6 @@ export default function AnalysisScreen() {
     [items, scan.ratings, hideRisk, sort, query],
   );
   const activeSection = active && groups.some((g) => g.title === active) ? active : (groups[0]?.title ?? null);
-
-  // Keep the active tab visible in the tab row.
-  useEffect(() => {
-    if (!activeSection) return;
-    const x = tabX.current.get(activeSection);
-    if (x !== undefined) tabsRef.current?.scrollTo({ x: Math.max(0, x - 16), animated: true });
-  }, [activeSection]);
 
   if (items.length === 0) {
     return (
@@ -170,25 +162,7 @@ export default function AnalysisScreen() {
               <Icon name="filter" size={18} color={filterCount > 0 ? colors.paper : colors.ink} />
             </Pressable>
           </View>
-          <View>
-            <ScrollView ref={tabsRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
-              {groups.map((group) => {
-                const on = group.title === activeSection;
-                return (
-                  <Pressable
-                    key={group.title}
-                    onLayout={(e) => tabX.current.set(group.title, e.nativeEvent.layout.x)}
-                    onPress={() => jumpTo(group.title)}
-                    style={[styles.tab, on && styles.tabOn]}
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected: on }}
-                  >
-                    <Text style={[styles.tabText, on && styles.tabTextOn]}>{sectionShort(group.title)}</Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          </View>
+          <SectionTabs sections={groups.map((g) => g.title)} label={sectionShort} active={activeSection} onSelect={jumpTo} />
         </View>
       )}
 
@@ -196,18 +170,15 @@ export default function AnalysisScreen() {
         {explain && <RatingExplainer bare />}
 
         {!scan.done ? (
-          <ScanArea active progress={scan.progress} remaining={scan.duration - scan.elapsed}>
-            {items.map((item, index) => {
-              const header = item.section && item.section !== items[index - 1]?.section ? item.section : null;
-              const state = scan.states[item.id];
-              return (
-                <View key={item.id}>
-                  {header && <Text style={styles.section}>{sectionTitle(header)}</Text>}
-                  <Dish item={item} number={index + 1} status={state.status} checking={state.checking} />
-                </View>
-              );
-            })}
-          </ScanArea>
+          <ScanWheel
+            entries={items.map((item) => ({
+              id: item.id,
+              title: germanTitle(item),
+              original: frenchOriginal(item),
+              status: scan.states[item.id].status,
+              checking: scan.states[item.id].checking,
+            }))}
+          />
         ) : (
           <>
             {tip && (
@@ -251,7 +222,6 @@ export default function AnalysisScreen() {
           </>
         )}
 
-        {!scan.done && <Text style={styles.hint}>Du kannst Gerichte schon während der Prüfung öffnen.</Text>}
       </ScrollView>
 
       {scan.done && wishlist.length > 0 && (
@@ -294,7 +264,6 @@ function Dish({
   number,
   status,
   rating,
-  checking,
   guests,
   wished,
   onToggleWish,
@@ -303,7 +272,6 @@ function Dish({
   number: number;
   status?: DishStatus;
   rating?: DishRating;
-  checking?: string;
   guests?: number | null;
   wished?: boolean;
   onToggleWish?: () => void;
@@ -315,7 +283,6 @@ function Dish({
       original={frenchOriginal(item)}
       price={item.price}
       status={status}
-      checking={checking}
       reason={rating ? shortReason(rating, item) : undefined}
       guests={guests}
       wished={wished}
@@ -395,11 +362,6 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
   },
   roundButtonActive: { backgroundColor: colors.ink, borderColor: colors.ink },
-  tabs: { gap: 4, paddingRight: 8 },
-  tab: { borderRadius: 18, paddingVertical: 8, paddingHorizontal: 14 },
-  tabOn: { backgroundColor: colors.ink },
-  tabText: { fontFamily: fonts.bodyBold, fontSize: 13.5, color: colors.ink },
-  tabTextOn: { color: colors.paper },
   list: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 24, gap: 4 },
   group: { gap: 8, paddingBottom: 6 },
   section: { fontFamily: fonts.display, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase', color: colors.muted, marginTop: 10, marginLeft: 6 },
@@ -419,7 +381,6 @@ const styles = StyleSheet.create({
   tipTitle: { fontFamily: fonts.bodyBold, fontSize: 13.5, color: colors.ink },
   tipText: { fontFamily: fonts.body, fontSize: 12.5, lineHeight: 18, color: colors.ink, marginTop: 2 },
   footer: { paddingHorizontal: 16, paddingBottom: 14, paddingTop: 8, gap: 8, borderTopWidth: 1, borderTopColor: colors.line },
-  hint: { fontFamily: fonts.body, fontSize: 12, color: colors.muted, textAlign: 'center', marginTop: 16 },
   backdrop: { flex: 1, backgroundColor: 'rgba(20,47,54,0.45)', justifyContent: 'flex-end' },
   sheet: { backgroundColor: colors.cream, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 24, maxHeight: '75%' },
   sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },

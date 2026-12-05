@@ -1,10 +1,12 @@
 import { FEATURES } from '@/constants/features';
+import type { DishRating } from '@/features/dish-rating/types';
 import type { MenuItem } from '@/features/menu-input/types';
 import { RESTAURANT_STAFF } from '@/features/staff-chat/demo-staff';
 import { simulateDish, simulateKitchen } from '@/features/staff-chat/simulate';
 
 /**
- * Feedback from other travellers with a peanut or lupin allergy: "14 Allergiker:innen haben das hier gegessen".
+ * Feedback from similar users (same allergies): "14 ähnliche Nutzer haben das hier gegessen".
+ * "Similar" on purpose: users of the app without a peanut or lupin allergy must not inflate the number.
  *
  * DEMO DATA. The MVP has no users and stores nothing, so the numbers are simulated for the demo restaurants only:
  * a dish gets a number only if that restaurant's prepared staff would confirm it as safe (so the feedback never
@@ -34,5 +36,19 @@ export function guestsWhoAte(menuId: string | null, item: MenuItem): number | nu
 }
 
 export function guestsText(count: number): string {
-  return `${count} Allergiker:innen haben das hier gegessen`;
+  return `${count} ähnliche Nutzer haben das hier gegessen`;
+}
+
+/**
+ * Feedback lifts an unclear dish ("Geringe Chance") to "Gute Chance": if similar users ate it here, it is likely fine.
+ * It never makes a dish orderable (the staff still has to confirm it) and never touches unsafe or confirmed dishes.
+ */
+export function withGuestFeedback(rating: DishRating, guests: number | null): DishRating {
+  if (!guests || rating.status !== 'undefined') return rating;
+  return {
+    ...rating,
+    status: 'likely_safe',
+    reason: `${rating.reason} ${guestsText(guests)}, deshalb gute Chance. Das Personal muss es trotzdem für dich bestätigen.`,
+    liftedByGuests: true,
+  };
 }

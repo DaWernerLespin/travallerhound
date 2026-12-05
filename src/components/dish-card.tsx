@@ -68,7 +68,7 @@ export function DishCard({
         {!checking && guests ? (
           <View style={styles.guests}>
             <Icon name="people" size={13} color={colors.muted} />
-            <Text style={styles.guestsText}>{guests} Allergiker:innen haben das hier gegessen</Text>
+            <Text style={styles.guestsText}>{guests} ähnliche Nutzer haben das hier gegessen</Text>
           </View>
         ) : null}
       </View>

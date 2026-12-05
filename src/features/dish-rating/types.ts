@@ -55,4 +55,6 @@ export type DishRating = {
   findings: Finding[];
   /** Short German check labels, shown one after another while scanning. */
   checks: string[];
+  /** Set when feedback from similar users lifted the dish from "undefined" to "likely_safe" (features/community). */
+  liftedByGuests?: boolean;
 };

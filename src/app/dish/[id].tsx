@@ -62,8 +62,8 @@ export default function DishDetailScreen() {
           <View style={styles.guests}>
             <Icon name="people" size={20} color={colors.brand} />
             <View style={styles.flex}>
-              <Text style={styles.guestsTitle}>{guests} Allergiker:innen haben das hier gegessen</Text>
-              <Text style={styles.guestsText}>Reisende mit Erdnuss- oder Lupinenallergie, die es in diesem Restaurant nach dem Gespräch bestellt haben.</Text>
+              <Text style={styles.guestsTitle}>{guests} ähnliche Nutzer haben das hier gegessen</Text>
+              <Text style={styles.guestsText}>Nutzer mit Erdnuss- oder Lupinenallergie, die es in diesem Restaurant nach dem Gespräch bestellt haben.</Text>
             </View>
           </View>
         ) : null}

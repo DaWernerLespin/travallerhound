@@ -6,6 +6,7 @@ import { applyTravelerDecision, rateDish } from '@/features/dish-rating/rate-dis
 import { EMPTY_VERDICT, type DishRating, type StaffVerdict, type TravelerDecision } from '@/features/dish-rating/types';
 import { parseMenuText } from '@/features/menu-input/parse-menu';
 import type { MenuItem } from '@/features/menu-input/types';
+import { guestsWhoAte, withGuestFeedback } from '@/features/community/guests';
 import { effectiveVerdict } from '@/features/staff-chat/conversation';
 import { EMPTY_KITCHEN, type ChatMessage, type KitchenVerdict } from '@/features/staff-chat/types';
 
@@ -163,16 +164,17 @@ export function useMenuSession(): SessionValue {
 
 /** Ratings for all menu items, including staff answers and the traveller's own decisions. */
 export function useRatings(): Record<string, DishRating> {
-  const { items, verdicts, decisions, kitchen } = useMenuSession();
+  const { items, verdicts, decisions, kitchen, menuId } = useMenuSession();
   return useMemo(() => {
     const ratings: Record<string, DishRating> = {};
     for (const item of items) {
       const input = buildRatingInput(item, dishKnowledge);
       const verdict = effectiveVerdict(verdicts[item.id] ?? EMPTY_VERDICT, kitchen, rateDish(input).findings);
-      ratings[item.id] = applyTravelerDecision(rateDish(input, verdict), decisions[item.id]);
+      const rating = applyTravelerDecision(rateDish(input, verdict), decisions[item.id]);
+      ratings[item.id] = withGuestFeedback(rating, guestsWhoAte(menuId, item));
     }
     return ratings;
-  }, [items, verdicts, decisions, kitchen]);
+  }, [items, verdicts, decisions, kitchen, menuId]);
 }
 
 /** Rating before any staff answer – used to decide which questions to ask. */

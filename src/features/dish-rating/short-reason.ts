@@ -16,8 +16,12 @@ export function shortReason(rating: DishRating, item: Pick<MenuItem, 'generic' |
   switch (rating.status) {
     case 'safe':
       return 'Vom Personal bestätigt';
-    case 'likely_safe':
-      return 'Keine typischen Risiken gefunden';
+    case 'likely_safe': {
+      // Lifted by feedback from similar users: the open ingredient still gets asked.
+      const hidden = rating.liftedByGuests ? findings.find((f) => f.level === 'hidden' && f.ingredient) : undefined;
+      if (hidden?.ingredient) return `${hidden.ingredient.de} kurz nachfragen`;
+      return rating.liftedByGuests ? 'Kurz beim Personal nachfragen' : 'Keine typischen Risiken gefunden';
+    }
     case 'unsafe': {
       if (rating.reason.startsWith('Du hast')) return 'Von dir als nicht sicher markiert';
       const stated = findings.find((f) => f.level === 'contains' && f.source !== 'staff');
