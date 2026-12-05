@@ -56,8 +56,8 @@ export function Onboarding({ visible, onDone }: { visible: boolean; onDone: () =
           {step === 0 && (
             <View style={styles.legend}>
               {(['unsafe', 'undefined', 'likely_safe', 'safe'] as const).map((status) => (
-                <View key={status} style={[styles.pill, { backgroundColor: STATUS_LOOK[status].background }]}>
-                  <Text style={[styles.pillText, { color: STATUS_LOOK[status].color }]}>{STATUS_LOOK[status].short}</Text>
+                <View key={status} style={[styles.pill, { backgroundColor: STATUS_LOOK[status].background, borderColor: STATUS_LOOK[status].border ?? STATUS_LOOK[status].background }]}>
+                  <Text style={[styles.pillText, { color: STATUS_LOOK[status].foreground }]}>{STATUS_LOOK[status].short}</Text>
                 </View>
               ))}
             </View>
@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.display, fontSize: 24, lineHeight: 29, color: colors.ink, letterSpacing: -0.4 },
   text: { fontFamily: fonts.body, fontSize: 15, lineHeight: 22, color: colors.ink },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 },
-  pill: { borderRadius: 20, paddingVertical: 4, paddingHorizontal: 9 },
+  pill: { borderRadius: 20, borderWidth: 1.5, paddingVertical: 4, paddingHorizontal: 9 },
   pillText: { fontFamily: fonts.bodyBold, fontSize: 11.5 },
   dots: { flexDirection: 'row', gap: 6, justifyContent: 'center', marginVertical: 8 },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.line },

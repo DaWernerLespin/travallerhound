@@ -79,8 +79,8 @@ export function ScanWheel({ entries }: { entries: WheelEntry[] }) {
 
       <View style={styles.counters}>
         {counts.map(({ status, count }) => (
-          <View key={status} style={[styles.counter, { backgroundColor: STATUS_LOOK[status].background }]}>
-            <Text style={[styles.counterText, { color: STATUS_LOOK[status].color }]}>
+          <View key={status} style={[styles.counter, { backgroundColor: STATUS_LOOK[status].background, borderColor: STATUS_LOOK[status].border ?? STATUS_LOOK[status].background }]}>
+            <Text style={[styles.counterText, { color: STATUS_LOOK[status].foreground }]}>
               {count} {STATUS_LOOK[status].short}
             </Text>
           </View>
@@ -116,6 +116,6 @@ const styles = StyleSheet.create({
   sub: { fontFamily: fonts.body, fontSize: 12, color: colors.muted, marginTop: 2 },
   checking: { color: colors.red, fontFamily: fonts.bodyMedium },
   counters: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 4 },
-  counter: { borderRadius: 14, paddingVertical: 5, paddingHorizontal: 10 },
+  counter: { borderRadius: 14, borderWidth: 1.5, paddingVertical: 5, paddingHorizontal: 10 },
   counterText: { fontFamily: fonts.bodyBold, fontSize: 12 },
 });

@@ -2,15 +2,17 @@
 export const colors = {
   ink: '#142f36',
   muted: '#66797c',
-  cream: '#fbf7ed',
-  paper: '#fffdf8',
-  canvas: '#f8f7f1',
+  /** Screen background: white (was cream #fbf7ed until M4). */
+  cream: '#ffffff',
+  /** Cards and fields: light grey on the white screen, no visible border (was #fffdf8). */
+  paper: '#f7f7f5',
+  canvas: '#f7f7f5',
   /** Logo orange: the one accent (small icons, arrow boxes, Bestellliste when ready). */
   brand: '#ed6119',
   yellow: '#f3b733',
   yellowSoft: '#fff0bf',
   coral: '#ed6119', // eyebrows and small links: same as the logo orange
-  line: '#e5e4dc',
+  line: '#e8e8e5',
   green: '#31936a',
   greenSoft: '#dff2e9',
   /** "Wahrscheinlich sicher": friendlier than orange, clearly lighter than the confirmed green. */
@@ -23,6 +25,14 @@ export const colors = {
   orangeText: '#bc6d0e',
   orangeSoft: '#fff0da',
   welcomeText: '#c9d5d4',
+  /** Status badges (M4): final states filled, open states outlined. */
+  statusRed: '#d6453a',
+  statusYellowText: '#9a6b00',
+  statusYellowLine: '#e2b33c',
+  statusGreenText: '#2f7d5b',
+  statusGreenLine: '#6fbf94',
+  statusGreen: '#1f8a5b',
+  statusScanLine: '#f0a39a',
   white: '#ffffff',
 };
 

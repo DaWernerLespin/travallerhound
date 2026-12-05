@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
   card: {
     minHeight: 76,
     borderWidth: 1,
-    borderColor: '#ece9df',
+    borderColor: colors.paper,
     backgroundColor: colors.paper,
     borderRadius: radius.card,
     flexDirection: 'row',
