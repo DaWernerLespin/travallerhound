@@ -9,7 +9,10 @@ import { CollapsibleGroup } from './collapsible-group';
 const ROWS: { status: DishStatus; text: string }[] = [
   { status: 'unsafe', text: 'Erdnuss oder Lupine steht auf der Karte, steckt sicher im Gericht, oder das Personal kann es nicht ausschließen.' },
   { status: 'undefined', text: 'Eine Zutat kann in Frankreich Erdnuss oder Lupine verstecken, oder ich kenne das Gericht nicht. Das Personal kann es klären.' },
-  { status: 'likely_safe', text: 'Bekanntes Gericht ohne typische Risiken. Das Personal muss es nur noch bestätigen.' },
+  {
+    status: 'likely_safe',
+    text: 'Bekanntes Gericht ohne typische Risiken, oder ähnliche Nutzer mit deinen Allergien haben es hier schon gegessen. Das Personal muss es nur noch bestätigen.',
+  },
   { status: 'safe', text: 'Das Personal hat Erdnuss, Lupine und jeden Kontakt damit ausgeschlossen.' },
 ];
 
