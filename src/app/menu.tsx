@@ -180,6 +180,8 @@ const styles = StyleSheet.create({
     gap: 12,
     backgroundColor: colors.paper,
     borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.cardLine,
     padding: 16,
   },
   previewName: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },

@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 24 },
   german: { fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.muted, marginTop: 6 },
   flex: { flex: 1 },
-  guests: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', marginTop: 12, padding: 14, borderRadius: radius.card, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.paper },
+  guests: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', marginTop: 12, padding: 14, borderRadius: radius.card, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.cardLine },
   guestsTitle: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
   guestsText: { fontFamily: fonts.body, fontSize: 12.5, lineHeight: 18, color: colors.muted, marginTop: 2 },
   statusBox: {
@@ -176,7 +176,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.paper,
     borderRadius: radius.card,
     borderWidth: 1,
-    borderColor: colors.paper,
+    borderColor: colors.cardLine,
     padding: 16,
     gap: 10,
   },

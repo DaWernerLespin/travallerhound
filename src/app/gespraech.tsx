@@ -431,6 +431,6 @@ const styles = StyleSheet.create({
   staffTitle: { fontFamily: fonts.display, fontSize: 16, color: colors.cream, marginTop: 2 },
   replyList: { maxHeight: 360 },
   replyGap: { gap: 7 },
-  reply: { borderRadius: 14, paddingVertical: 10, paddingHorizontal: 14, backgroundColor: colors.paper },
+  reply: { borderRadius: 14, paddingVertical: 10, paddingHorizontal: 14, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.cardLine },
   replyText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
 });

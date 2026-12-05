@@ -3,8 +3,8 @@ import type { DishStatus } from '@/features/dish-rating/types';
 import { colors } from './theme';
 
 /**
- * `color`: text and dots on a white or grey surface (reason lines, explainer).
- * `background` / `foreground` / `border`: the badge. Final states (unsafe, safe) are filled, open states outlined.
+ * `color`: text and dots on a white surface (reason lines, explainer).
+ * `background` / `foreground` / `border`: the badge. Light tint with dark text; only "Bestellbar" (confirmed) is filled.
  */
 type StatusLook = { label: string; short: string; color: string; background: string; foreground: string; border?: string };
 
@@ -14,22 +14,20 @@ type StatusLook = { label: string; short: string; color: string; background: str
  * (still ask), strong green = orderable, only once the staff confirmed it.
  */
 export const STATUS_LOOK: Record<DishStatus, StatusLook> = {
-  unsafe: { label: 'Nicht geeignet für dich', short: 'Nicht geeignet', color: colors.statusRed, background: colors.statusRed, foreground: colors.white },
+  unsafe: { label: 'Nicht geeignet für dich', short: 'Nicht geeignet', color: colors.statusRed, background: colors.statusRedSoft, foreground: colors.statusRed },
   undefined: {
     label: 'Geringe Chance, mit dem Personal klären',
     short: 'Geringe Chance',
     color: colors.statusYellowText,
-    background: colors.white,
+    background: colors.statusYellowSoft,
     foreground: colors.statusYellowText,
-    border: colors.statusYellowLine,
   },
   likely_safe: {
     label: 'Gute Chance, kurz bestätigen lassen',
     short: 'Gute Chance',
     color: colors.statusGreenText,
-    background: colors.white,
+    background: colors.statusGreenSoft,
     foreground: colors.statusGreenText,
-    border: colors.statusGreenLine,
   },
   safe: { label: 'Bestellbar, vom Personal bestätigt', short: 'Bestellbar', color: colors.statusGreen, background: colors.statusGreen, foreground: colors.white },
 };
@@ -39,7 +37,6 @@ export const SCANNING_LOOK: StatusLook = {
   label: 'Wird geprüft',
   short: 'Prüfe …',
   color: colors.statusRed,
-  background: colors.white,
+  background: colors.statusRedSoft,
   foreground: colors.statusRed,
-  border: colors.statusScanLine,
 };

@@ -4,9 +4,10 @@ export const colors = {
   muted: '#66797c',
   /** Screen background: white (was cream #fbf7ed until M4). */
   cream: '#ffffff',
-  /** Cards and fields: light grey on the white screen, no visible border (was #fffdf8). */
-  paper: '#f7f7f5',
-  canvas: '#f7f7f5',
+  /** Cards and fields: white like the screen, separated by a thin border (`cardLine`). */
+  paper: '#ffffff',
+  canvas: '#ffffff',
+  cardLine: '#e2e2df',
   /** Logo orange: the one accent (small icons, arrow boxes, Bestellliste when ready). */
   brand: '#ed6119',
   yellow: '#f3b733',
@@ -25,14 +26,14 @@ export const colors = {
   orangeText: '#bc6d0e',
   orangeSoft: '#fff0da',
   welcomeText: '#c9d5d4',
-  /** Status badges (M4): final states filled, open states outlined. */
-  statusRed: '#d6453a',
-  statusYellowText: '#9a6b00',
-  statusYellowLine: '#e2b33c',
+  /** Status badges (M4): light tint + dark text; only "Bestellbar" is filled. */
+  statusRed: '#c0392b',
+  statusRedSoft: '#fdeaea',
+  statusYellowText: '#8a6200',
+  statusYellowSoft: '#fff4cc',
   statusGreenText: '#2f7d5b',
-  statusGreenLine: '#6fbf94',
+  statusGreenSoft: '#e6f4ec',
   statusGreen: '#1f8a5b',
-  statusScanLine: '#f0a39a',
   white: '#ffffff',
 };
 

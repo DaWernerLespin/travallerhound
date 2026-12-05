@@ -46,7 +46,7 @@ export function RatingExplainer({ bare = false }: { bare?: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  box: { backgroundColor: colors.paper, borderRadius: radius.card, borderWidth: 1, borderColor: colors.paper, padding: 14, gap: 8 },
+  box: { backgroundColor: colors.paper, borderRadius: radius.card, borderWidth: 1, borderColor: colors.cardLine, padding: 14, gap: 8 },
   row: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
   dot: { width: 8, height: 8, borderRadius: 4, marginTop: 6 },
   text: { flex: 1, fontFamily: fonts.body, fontSize: 13, lineHeight: 19, color: colors.ink },
