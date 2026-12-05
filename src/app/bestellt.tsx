@@ -5,7 +5,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '@/components/icon';
 import { Logo } from '@/components/logo';
 import { colors, fonts, radius } from '@/constants/theme';
-import { frenchOriginal, germanTitle } from '@/features/menu-input/german-label';
 import { useMenuSession } from '@/features/menu-session/session-context';
 
 /**
@@ -30,10 +29,9 @@ export default function OrderedScreen() {
         <Text style={styles.subtitle}>Guten Appetit!</Text>
         <Text style={styles.text}>
           Wir haben zusammen {checked} {checked === 1 ? 'Gericht' : 'Gerichte'} geprüft und mit dem Personal geklärt.
-          Bestellt hast du nur, was das Personal für dich bestätigt hat.
         </Text>
 
-        {dishes.length > 0 && (
+        {/* {dishes.length > 0 && (
           <View style={styles.card}>
             {dishes.map((item, index) => (
               <View key={item.id} style={[styles.row, index > 0 && styles.rowBorder]}>
@@ -45,10 +43,10 @@ export default function OrderedScreen() {
               </View>
             ))}
           </View>
-        )}
+        )} */}
 
         <Text style={styles.calm}>Genieß dein Essen ganz entspannt.</Text>
-        {watch === '0' && <Text style={styles.note}>Ohne Überwachung. Deine Begleitung ist für dich da.</Text>}
+        {/* {watch === '0' && <Text style={styles.note}>Ohne Überwachung. Deine Begleitung ist für dich da.</Text>} */}
       </ScrollView>
     </SafeAreaView>
   );
@@ -67,6 +65,6 @@ const styles = StyleSheet.create({
   rowBorder: { borderTopWidth: 1, borderTopColor: colors.line },
   dish: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.ink },
   original: { fontFamily: fonts.body, fontSize: 12.5, color: colors.muted, marginTop: 2 },
-  calm: { fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.ink, marginTop: 8 },
+  calm: { fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.ink, marginTop:  16 },
   note: { fontFamily: fonts.body, fontSize: 13, color: colors.muted, textAlign: 'center' },
 });
