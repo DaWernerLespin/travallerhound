@@ -2,7 +2,7 @@ import { FEATURES } from '@/constants/features';
 import type { DishRating } from '@/features/dish-rating/types';
 import type { MenuItem } from '@/features/menu-input/types';
 import { RESTAURANT_STAFF } from '@/features/staff-chat/demo-staff';
-import { simulateDish, simulateKitchen } from '@/features/staff-chat/simulate';
+import { simulateDish } from '@/features/staff-chat/simulate';
 
 /**
  * Feedback from similar users (same allergies): "14 ähnliche Nutzer haben das hier gegessen".
@@ -29,7 +29,7 @@ export function guestsWhoAte(menuId: string | null, item: MenuItem): number | nu
   if (!persona) return null;
   const key = `${menuId}/${item.id}`;
   if (!cache.has(key)) {
-    const confirmed = simulateDish(item, persona, simulateKitchen(persona)) === 'confirmed';
+    const confirmed = simulateDish(item, persona) === 'confirmed';
     cache.set(key, confirmed ? stableCount(key) : null);
   }
   return cache.get(key) ?? null;

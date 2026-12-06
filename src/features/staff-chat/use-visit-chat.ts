@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { FEATURES } from '@/constants/features';
-import { EMPTY_VERDICT, type TravelerDecision } from '@/features/dish-rating/types';
+import type { Finding, TravelerDecision } from '@/features/dish-rating/types';
+import { germanTitle } from '@/features/menu-input/german-label';
 import type { MenuItem } from '@/features/menu-input/types';
 import { baseRating, useMenuSession, useRatings } from '@/features/menu-session/session-context';
 import { findNote, withNotes } from '@/features/order/notes';
@@ -9,33 +10,19 @@ import { focusDish, orderOverview, type WishState } from '@/features/order/order
 
 import { shortReason } from '@/features/dish-rating/short-reason';
 
-import {
-  applyKitchenReply,
-  applyReply,
-  buildChecklist,
-  buildKitchenQuestions,
-  buildQuestions,
-  effectiveVerdict,
-  isAnswered,
-  isFinalReply,
-  isKitchenAnswered,
-} from './conversation';
+import { applyDishAnswer, isFinalAnswer } from './conversation';
 import { staffPersona } from './demo-staff';
-import { staffReplySource, textTranslator, translator } from './index';
-import type { ChatMessage, Phrase, Question, StaffReply } from './types';
-
-const KITCHEN_QUESTIONS = buildKitchenQuestions();
-
-/** True if the staff answered in free text, or answered a free-text question, about this dish. */
-export function hadFreeAnswer(messages: ChatMessage[], itemId: string): boolean {
-  let freeQuestion = false;
-  for (const message of messages) {
-    if (message.itemId !== itemId) continue;
-    if (message.side === 'traveler' && message.free) freeQuestion = true;
-    else if (message.side === 'staff' && (message.free || freeQuestion)) return true;
-  }
-  return false;
-}
+import { textTranslator, translator } from './index';
+import {
+  answerLine,
+  componentOf,
+  joinNames,
+  personaDishAnswer,
+  personaReplacement,
+  replacementLine,
+  roundAnswer,
+} from './staff-answer';
+import type { ChatMessage, DishAnswer, Phrase } from './types';
 
 /** Dish name in the order message: French for the staff; German with the French original in brackets for the traveller. */
 export function orderName(item: MenuItem | undefined, language: 'de' | 'fr'): string {
@@ -44,76 +31,173 @@ export function orderName(item: MenuItem | undefined, language: 'de' | 'fr'): st
   return language === 'de' && german ? `${german} (${item.name})` : item.name;
 }
 
+/** True if the staff answered in their own words after the last question to them. */
+export function hasStaffAnswer(messages: ChatMessage[]): boolean {
+  const lastRound = messages.map((m) => m.round === true).lastIndexOf(true);
+  return lastRound >= 0 && messages.slice(lastRound + 1).some((m) => m.side === 'staff' && m.free);
+}
+
 let messageCounter = 0;
 /** Differs per module load, so ids stay unique when the counter restarts (e.g. hot reload while a chat is open). */
 const RUN = Date.now().toString(36);
 /** How long the virtual demo staff "types" before answering. */
 const VIRTUAL_STAFF_DELAY_MS = 900;
 const nextId = () => `m${RUN}-${++messageCounter}`;
+const wait = () => new Promise((resolve) => setTimeout(resolve, VIRTUAL_STAFF_DELAY_MS));
 
 /**
- * One chat for the whole restaurant visit. The traveller asks in German, the staff answers in French on the same phone.
- * It works through the Wunschliste dish by dish; safe dishes land on the Bestellliste, the others drop out.
- */
-/**
- * `active`: only the chat screen sends the intro and the status lines, so other screens using
- * this hook (analysis, Bestellliste) don't send them twice.
+ * One chat for the whole restaurant visit, as a spoken conversation:
+ * intro, one question for all dishes of the Wunschliste, the staff answers once in their own words.
+ * A change the staff suggests waits for the traveller ("passt das für dich?"). Dishes added later get a short follow-up.
+ * `active`: only the chat screen talks; other screens using this hook (analysis, Bestellliste) only read the state.
  */
 export function useVisitChat({ active = true }: { active?: boolean } = {}) {
   const session = useMenuSession();
   const ratings = useRatings();
-  const [activeQuestion, setActiveQuestion] = useState<Question | null>(null);
-  /** The staff has the phone to answer a free-text question. */
+  /** Real staff: the phone is with the staff to type their answer. */
   const [freeOpen, setFreeOpen] = useState(false);
-  const staffMode = activeQuestion !== null || freeOpen;
+  const [staffTyping, setStaffTyping] = useState(false);
+  const persona = FEATURES.demoStaff ? staffPersona(session.menuId) : null;
 
   const itemsById = useMemo(() => new Map(session.items.map((item) => [item.id, item])), [session.items]);
-  // Questions come from the rating *before* staff answers, so they don't disappear once answered.
-  const { questionsById, findingsById } = useMemo(() => {
-    const questions = new Map<string, Question[]>();
-    const findings = new Map<string, ReturnType<typeof baseRating>['findings']>();
-    for (const id of session.wishlist) {
-      const item = itemsById.get(id);
-      if (!item) continue;
-      const base = baseRating(item).findings;
-      findings.set(id, base);
-      questions.set(id, buildQuestions(item.name, base));
-    }
-    return { questionsById: questions, findingsById: findings };
-  }, [session.wishlist, itemsById]);
+  const findingsOf = (id: string): Finding[] => {
+    const item = itemsById.get(id);
+    return item ? baseRating(item).findings : [];
+  };
 
-  /** The dish's answers plus what the general kitchen answers already settle for it. */
-  const verdictOf = (id: string) => effectiveVerdict(session.verdicts[id] ?? EMPTY_VERDICT, session.kitchen, findingsById.get(id) ?? []);
-  const openQuestionsOf = (id: string) => (questionsById.get(id) ?? []).filter((q) => !isAnswered(q, verdictOf(id)));
-  const openCounts = Object.fromEntries(session.wishlist.map((id) => [id, openQuestionsOf(id).length]));
+  // A dish stays open until the staff's answer is final (or the traveller decided).
+  const openCounts = Object.fromEntries(session.wishlist.map((id) => [id, isFinalAnswer(session.answers[id]) ? 0 : 1]));
   const overview = orderOverview(session.wishlist, ratings, openCounts, session.ordered);
   const focusId = focusDish(overview.pending, session.focusId);
   const focus = focusId ? itemsById.get(focusId) : undefined;
-  const verdict = focusId ? (session.verdicts[focusId] ?? EMPTY_VERDICT) : EMPTY_VERDICT;
-  /** General kitchen questions come first, once per visit, as soon as there is a dish to check. */
-  const openKitchen = KITCHEN_QUESTIONS.filter((q) => !isKitchenAnswered(q, session.kitchen));
-  const kitchenStep = openKitchen.length > 0 && overview.pending.length > 0;
+  /** A change the staff suggested, waiting for the traveller's yes. */
+  const changeId = overview.pending.find((id) => session.answers[id]?.kind === 'change') ?? null;
+  const changeAnswer = changeId ? session.answers[changeId] : undefined;
 
-  const send = async (side: 'traveler' | 'staff', phrase: Phrase, itemId?: string, kind?: ChatMessage['kind']) => {
+  const send = async (side: ChatMessage['side'], phrase: Phrase, extra: Partial<ChatMessage> = {}) => {
     const [fr, de] = await Promise.all([translator.render(phrase, 'fr'), translator.render(phrase, 'de')]);
-    session.addMessage({ id: nextId(), side, fr, de, itemId, kind });
+    session.addMessage({ id: nextId(), side, fr, de, ...extra });
   };
-  /** Result card for a dish (German, for the traveller). */
-  const result = (kind: 'safe' | 'unsafe', de: string, itemId: string) =>
+  /** Line for the traveller only (result card or status). */
+  const note = (kind: 'safe' | 'unsafe' | 'info', de: string, itemId?: string) =>
     session.addMessage({ id: nextId(), side: 'system', fr: '', de, itemId, kind });
 
-  // Explain the allergy right away when the chat opens with dishes to check, and only once per visit.
-  const introSent = useRef(false);
-  const needsIntro = active && !session.introduced && overview.pending.length > 0;
-  useEffect(() => {
-    if (!needsIntro || introSent.current) return;
-    introSent.current = true;
-    session.markIntroduced();
-    void send('traveler', { id: 'intro' }, undefined, 'intro');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [needsIntro]);
+  const settle = (id: string, answer: DishAnswer) => {
+    session.setAnswer(id, answer);
+    if (isFinalAnswer(answer)) session.setVerdict(id, applyDishAnswer(findingsOf(id), answer));
+  };
 
-  // Tell the traveller once when a dish is settled: on the Bestellliste or dropped.
+  /** Demo: the virtual staff answers a round for all its dishes at once. */
+  const personaRound = async (ids: string[]) => {
+    if (!persona) return;
+    setStaffTyping(true);
+    await wait();
+    const answers = ids.flatMap((id) => {
+      const item = itemsById.get(id);
+      return item ? [{ id, item, answer: personaDishAnswer(persona, item, findingsOf(id)) }] : [];
+    });
+    const text = roundAnswer(
+      answers.map(({ item, answer, id }) => answerLine(item, answer, findingsOf(id))),
+      persona.checksKitchen,
+    );
+    await send('staff', { id: 'staff_text', params: text });
+    for (const { id, answer } of answers) settle(id, answer);
+    setStaffTyping(false);
+  };
+
+  /** Demo: asks for a replacement when the staff only ruled out a part of the dish. */
+  const askReplacement = async (id: string, componentId: string) => {
+    const item = itemsById.get(id);
+    if (!persona || !item) return;
+    const part = componentOf(findingsOf(id), componentId);
+    await send('traveler', { id: 'ask_replacement', params: { componentDe: part.de, componentFr: part.fr } }, { itemId: id });
+    setStaffTyping(true);
+    await wait();
+    const noteId = personaReplacement(persona, item, findingsOf(id));
+    await send('staff', { id: 'staff_text', params: replacementLine(noteId) }, { itemId: id });
+    settle(id, noteId ? { kind: 'change', noteId } : { kind: 'no' });
+    setStaffTyping(false);
+  };
+
+  // What was already said, kept outside of React state: a step may start from a render that doesn't show
+  // the previous step's messages yet, and must not repeat them.
+  const said = useRef({
+    asked: new Set(session.asked),
+    replacements: new Set<string>(),
+    rounds: session.messages.filter((m) => m.round).length,
+    thankedAfter: -1,
+  });
+
+  /** The next step of the conversation, if any. One step at a time, in order. False if there was nothing to do. */
+  const step = async (): Promise<boolean> => {
+    if (!session.introduced) {
+      if (session.messages.some((m) => m.kind === 'intro')) return false;
+      session.markIntroduced();
+      await send('traveler', { id: 'intro' }, { kind: 'intro' });
+      return true;
+    }
+    const unasked = overview.pending.filter((id) => !session.asked.includes(id) && !said.current.asked.has(id));
+    if (unasked.length > 0) {
+      const names = unasked.flatMap((id) => {
+        const item = itemsById.get(id);
+        return item ? [item] : [];
+      });
+      const params = {
+        listDe: joinNames(names.map(germanTitle), 'und'),
+        listFr: joinNames(names.map((item) => item.name), 'et'),
+        one: names.length === 1 ? '1' : '',
+      };
+      const first = said.current.rounds === 0;
+      unasked.forEach((id) => said.current.asked.add(id));
+      said.current.rounds += 1;
+      session.markAsked(unasked);
+      await send('traveler', { id: first ? 'ask_round' : 'ask_more', params }, { round: true });
+      if (persona) await personaRound(unasked);
+      else setFreeOpen(true);
+      return true;
+    }
+    const without = overview.pending.find((id) => session.answers[id]?.kind === 'without' && !said.current.replacements.has(id));
+    const withoutAnswer = without ? session.answers[without] : undefined;
+    if (without && withoutAnswer?.kind === 'without') {
+      said.current.replacements.add(without);
+      await askReplacement(without, withoutAnswer.componentId);
+      return true;
+    }
+    const lastRound = session.messages.map((m) => m.round === true).lastIndexOf(true);
+    const thanked = said.current.thankedAfter === said.current.rounds || session.messages.slice(lastRound + 1).some((m) => m.kind === 'info');
+    if (overview.pending.length === 0 && said.current.rounds > 0 && !thanked) {
+      said.current.thankedAfter = said.current.rounds;
+      await send('traveler', { id: 'thanks' });
+      note('info', overview.confirmed.length > 0 ? 'Alle Gerichte geklärt. Weiter zur Bestellliste.' : 'Alle Gerichte geklärt.');
+      return true;
+    }
+    return false;
+  };
+
+  // Runs the conversation forward whenever something changed; never two steps at once.
+  const running = useRef(false);
+  /** Bumped after each step, so the next one starts even if nothing else changed meanwhile. */
+  const [stepped, setStepped] = useState(0);
+  const idle = !staffTyping && !freeOpen && changeId === null;
+  const stepKey = [session.introduced, overview.pending.join(), session.asked.join(), JSON.stringify(session.answers), session.messages.length].join('|');
+  useEffect(() => {
+    if (!active || !idle || running.current || session.wishlist.length === 0) return;
+    if (!session.introduced && overview.pending.length === 0) return;
+    const done = (did: boolean) => {
+      running.current = false;
+      if (did) setStepped((n) => n + 1);
+    };
+    // Next tick: the step updates state, which must not happen inside the effect itself.
+    const timer = setTimeout(() => {
+      if (running.current) return;
+      running.current = true;
+      step().then(done, () => done(false));
+    }, 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, idle, stepKey, stepped]);
+
+  // A result card once a dish is settled: on the Bestellliste or not orderable.
   const announced = useRef(new Map<string, WishState>());
   useEffect(() => {
     if (!active) return;
@@ -124,74 +208,24 @@ export function useVisitChat({ active = true }: { active?: boolean } = {}) {
       if (already || announced.current.get(id) === state) continue;
       announced.current.set(id, state);
       const item = itemsById.get(id);
-      if (!item) continue;
       const rating = ratings[id];
-      if (state === 'confirmed') result('safe', 'Auf der Bestellliste', id);
-      else result('unsafe', rating ? shortReason(rating, item) : 'Nicht sicher', id);
+      if (!item) continue;
+      if (state === 'confirmed') note('safe', 'Auf der Bestellliste', id);
+      else note('unsafe', rating ? shortReason(rating, item) : 'Nicht sicher', id);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [overview.confirmed.join(), overview.dropped.join()]);
 
-  // Demo restaurants: the staff is virtual and answers by itself, as prepared for that restaurant.
-  // The real product hands the phone to the staff instead (StaffPanel).
-  const persona = FEATURES.demoStaff ? staffPersona(session.menuId) : null;
-  const [staffTyping, setStaffTyping] = useState(false);
-
-  const answer = async (question: Question, staffReply: StaffReply, noteId?: string) => {
-    if (question.topic === 'kitchen') {
-      await send('staff', staffReply.phrase);
-      session.setKitchen(applyKitchenReply(session.kitchen, question, staffReply));
-      return;
+  /** The traveller's answer to a change the staff suggested. */
+  const confirmChange = (accept: boolean) => {
+    if (!changeId || changeAnswer?.kind !== 'change') return;
+    if (accept) {
+      session.toggleNote(changeId, changeAnswer.noteId, true);
+      settle(changeId, { kind: 'safe' });
+    } else {
+      session.setAnswer(changeId, { kind: 'no' });
+      session.setDecision(changeId, 'unsafe');
     }
-    if (!focusId) return;
-    const picked = noteId ? findNote(noteId) : undefined;
-    const phrase = picked ? { ...staffReply.phrase, params: { noteDe: picked.de, noteFr: picked.fr } } : staffReply.phrase;
-    await send('staff', phrase, focusId);
-    if (picked) session.toggleNote(focusId, picked.id, true);
-    session.setVerdict(focusId, applyReply(verdict, question, staffReply));
-  };
-
-  const ask = async (question: Question) => {
-    if (staffTyping) return;
-    if (question.topic === 'kitchen') {
-      await send('traveler', question.phrase);
-      const replyId = persona && question.kitchen ? persona.kitchen[question.kitchen] : undefined;
-      const scriptedReply = replyId && staffReplySource.repliesFor(question).find((r) => r.id === replyId);
-      if (scriptedReply) {
-        setStaffTyping(true);
-        await new Promise((resolve) => setTimeout(resolve, VIRTUAL_STAFF_DELAY_MS));
-        await answer(question, scriptedReply);
-        setStaffTyping(false);
-        return;
-      }
-      setActiveQuestion(question);
-      return;
-    }
-    if (!focus) return;
-    await send('traveler', question.phrase, focus.id);
-    const scripted = persona?.answer({ question, item: focus, findings: baseRating(focus).findings });
-    const scriptedReply = scripted && staffReplySource.repliesFor(question).find((r) => r.id === scripted.replyId);
-    if (scripted && scriptedReply) {
-      setStaffTyping(true);
-      await new Promise((resolve) => setTimeout(resolve, VIRTUAL_STAFF_DELAY_MS));
-      await answer(question, scriptedReply, scripted.noteId);
-      setStaffTyping(false);
-      return;
-    }
-    setActiveQuestion(question);
-  };
-
-  /** Real staff (no demo restaurant): the answer tapped on the hand-over panel. */
-  const reply = async (staffReply: StaffReply, noteId?: string) => {
-    if (activeQuestion) {
-      await answer(activeQuestion, staffReply, noteId);
-      if (isFinalReply(staffReply)) setActiveQuestion(null);
-      return;
-    }
-    if (!freeOpen) return;
-    // Answer to a free-text question: information only, the rating stays as it is.
-    await send('staff', staffReply.phrase, focusId ?? undefined);
-    if (staffReply.id !== 'ask-chef') setFreeOpen(false);
   };
 
   /**
@@ -200,7 +234,7 @@ export function useVisitChat({ active = true }: { active?: boolean } = {}) {
    */
   const askFree = async (textDe: string) => {
     const de = textDe.trim();
-    if (!de || staffMode || staffTyping) return;
+    if (!de || freeOpen || staffTyping) return;
     const fr = await textTranslator.translate(de, 'de', 'fr');
     session.addMessage({ id: nextId(), side: 'traveler', fr, de, itemId: focusId ?? undefined, free: true });
     setFreeOpen(true);
@@ -209,25 +243,18 @@ export function useVisitChat({ active = true }: { active?: boolean } = {}) {
   /** The staff's own answer in French, translated to German for the traveller. Throws if translation fails. */
   const replyFree = async (textFr: string) => {
     const fr = textFr.trim();
-    if (!fr || !staffMode) return;
+    if (!fr || !freeOpen) return;
     const de = await textTranslator.translate(fr, 'fr', 'de');
     session.addMessage({ id: nextId(), side: 'staff', fr, de, itemId: focusId ?? undefined, free: true });
-    setActiveQuestion(null);
     setFreeOpen(false);
   };
 
-  /**
-   * After a free-text exchange about the current dish, the traveller decides: safe or not safe.
-   * Counts a typed staff answer, and any staff answer (also a tapped one) to the traveller's free-text question.
-   */
-  const canDecide = !staffMode && focusId !== null && hadFreeAnswer(session.messages, focusId);
+  /** Real staff answer in their own words: the traveller decides per dish (free text never rates a dish). */
+  const canDecide = !freeOpen && focusId !== null && session.asked.includes(focusId) && hasStaffAnswer(session.messages);
   const decide = (decision: TravelerDecision) => {
-    if (canDecide && focusId) session.setDecision(focusId, decision);
-  };
-
-  /** Ask about another dish of the Wunschliste next (not while the staff is answering). */
-  const choose = (id: string) => {
-    if (!staffMode && !staffTyping) session.setFocus(id);
+    if (!canDecide || !focusId) return;
+    session.setAnswer(focusId, decision === 'safe' ? { kind: 'safe' } : { kind: 'no' });
+    session.setDecision(focusId, decision);
   };
 
   /** Orders all dishes on the Bestellliste at once, with their notes (French for the staff). */
@@ -240,8 +267,6 @@ export function useVisitChat({ active = true }: { active?: boolean } = {}) {
     session.markOrdered(ids);
   };
 
-  const itemOf = (id: string): MenuItem | undefined => itemsById.get(id);
-
   return {
     messages: session.messages,
     wishlist: session.wishlist,
@@ -249,37 +274,29 @@ export function useVisitChat({ active = true }: { active?: boolean } = {}) {
       (Object.keys(overview) as WishState[]).find((state) => overview[state].includes(id)) ?? 'pending',
     overview,
     focus,
-    focusRating: focusId ? ratings[focusId] : undefined,
-    /** True while the general kitchen questions are still open: the dock asks those first. */
-    kitchenStep,
-    openQuestions: kitchenStep ? openKitchen : focusId ? openQuestionsOf(focusId) : [],
-    checklist: focusId ? buildChecklist(questionsById.get(focusId) ?? [], verdictOf(focusId)) : [],
+    /** A change the staff suggested, waiting for the traveller: the dish and the change in German. */
+    pendingChange:
+      changeId && changeAnswer?.kind === 'change'
+        ? { item: itemsById.get(changeId), change: findNote(changeAnswer.noteId)?.de ?? '' }
+        : null,
+    confirmChange,
     /** Short German reason for a dish's status (e.g. why it can't be ordered). */
     reasonOf: (id: string) => {
       const item = itemsById.get(id);
       const rating = ratings[id];
       return item && rating ? shortReason(rating, item) : '';
     },
-    activeQuestion,
-    /** The phone is with the staff (quick question or free-text question). */
-    staffMode,
-    staffReplies: activeQuestion
-      ? staffReplySource.repliesFor(activeQuestion)
-      : freeOpen
-        ? staffReplySource.freeReplies()
-        : [],
+    /** Real staff: the phone is with the staff to type their answer. */
+    staffMode: freeOpen,
     /** Demo: the staff is virtual and answers automatically. */
     virtualStaff: persona ? persona.label : null,
     staffTyping,
     notes: session.notes,
-    itemOf,
-    ask,
-    reply,
+    itemOf: (id: string): MenuItem | undefined => itemsById.get(id),
     askFree,
     replyFree,
     canDecide,
     decide,
-    choose,
     orderAll,
   };
 }

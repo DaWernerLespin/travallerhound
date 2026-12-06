@@ -13,20 +13,32 @@ const PHRASES: Record<string, Template> = {
     fr: () =>
       'Bonjour ! Votre carte a l’air délicieuse et j’aimerais beaucoup manger chez vous. J’ai une allergie grave aux arachides et au lupin : même des traces infimes peuvent provoquer chez moi un choc allergique mortel. J’ai un médicament d’urgence sur moi. Je vais vous poser quelques questions rapides sur les plats. Merci beaucoup pour votre aide !',
   },
-  // General questions, once per visit.
-  ask_kitchen_peanut: {
-    de: () => 'Verwenden Sie in Ihrer Küche Erdnüsse oder Erdnussöl, zum Beispiel in der Fritteuse oder in Saucen?',
-    fr: () => 'Utilisez-vous des arachides ou de l’huile d’arachide dans votre cuisine, par exemple dans la friteuse ou les sauces ?',
+
+
+
+  // The shared question for all dishes of the Wunschliste (one round), and the short one for dishes added later.
+  ask_round: {
+    de: (p) =>
+      `Ich möchte gerne ${p.listDe}. Können Sie ${p.one === '1' ? 'das' : 'diese'} ganz ohne Erdnüsse und Lupinen zubereiten, auch ohne Erdnussöl oder Lupinenmehl? Wenn Sie unsicher sind, sagen Sie bitte lieber Nein.`,
+    fr: (p) =>
+      `Je souhaiterais commander ${p.listFr}. Pouvez-vous ${p.one === '1' ? 'le' : 'les'} préparer entièrement sans arachides ni lupin, y compris sans huile d’arachide ni farine de lupin ? Si vous avez un doute, dites plutôt non, s’il vous plaît.`,
   },
-  ask_kitchen_lupin: {
-    de: () => 'Verwenden Sie Lupinen oder Lupinenmehl, zum Beispiel in Brot, Teig oder Gebäck?',
-    fr: () => 'Utilisez-vous du lupin ou de la farine de lupin, par exemple dans le pain, la pâte ou les pâtisseries ?',
+  ask_more: {
+    de: (p) => `Ich würde noch ${p.listDe} dazunehmen. Geht das auch ohne Erdnüsse und Lupinen?`,
+    fr: (p) => `J’aimerais aussi prendre ${p.listFr}. Est-ce possible aussi sans arachides ni lupin ?`,
   },
-  ask_kitchen_cross: {
-    de: () =>
-      'Kommt bei Ihnen irgendein Gericht jemals mit Erdnüssen oder Lupinenmehl in Kontakt, zum Beispiel über dasselbe Öl, Brett oder Besteck?',
-    fr: () =>
-      'Est-ce qu’un plat entre parfois en contact avec des arachides ou de la farine de lupin, par exemple par la même huile, la même planche ou les mêmes ustensiles ?',
+  ask_replacement: {
+    de: (p) => `Gibt es für ${p.componentDe} einen Ersatz?`,
+    fr: (p) => `Y a-t-il une alternative pour ${p.componentFr} ?`,
+  },
+  /** The staff's answer for all dishes of a round, composed per dish in code (see staff-answer.ts). */
+  staff_text: {
+    de: (p) => p.de,
+    fr: (p) => p.fr,
+  },
+  thanks: {
+    de: () => 'Vielen Dank für Ihre Hilfe!',
+    fr: () => 'Merci beaucoup pour votre aide !',
   },
   ask_allergens: {
     de: (p) => `Enthält „${p.dish}“ Erdnüsse, Erdnussöl, Lupinen oder Lupinenmehl?`,
@@ -104,22 +116,10 @@ const PHRASES: Record<string, Template> = {
     de: (p) => `Nein, wenn wir es so zubereiten: ${p.noteDe}.`,
     fr: (p) => `Non, si nous le préparons ainsi : ${p.noteFr}.`,
   },
-  reply_kitchen_no: {
-    de: () => 'Nein, das verwenden wir in unserer Küche nie.',
-    fr: () => 'Non, nous n’en utilisons jamais dans notre cuisine.',
-  },
-  reply_kitchen_yes: {
-    de: () => 'Ja, bei manchen Gerichten.',
-    fr: () => 'Oui, pour certains plats.',
-  },
-  reply_kitchen_cross_no: {
-    de: () => 'Nein, nie. Kein Gericht kommt damit in Kontakt.',
-    fr: () => 'Non, jamais. Aucun plat n’entre en contact avec ces produits.',
-  },
-  reply_kitchen_cross_yes: {
-    de: () => 'Ja, bei manchen Gerichten ist ein Kontakt möglich.',
-    fr: () => 'Oui, un contact est possible pour certains plats.',
-  },
+
+
+
+
   reply_ingredient_no: {
     de: () => 'Nein, ohne Erdnüsse und ohne Lupinen.',
     fr: () => 'Non, sans arachide et sans lupin.',

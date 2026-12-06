@@ -33,7 +33,7 @@ export function shortReason(rating: DishRating, item: Pick<MenuItem, 'generic' |
       if (stated) return `Enthält ${allergenOf(stated)}`;
       const staffSays = findings.find((f) => f.source === 'staff' && f.level === 'contains');
       if (staffSays) {
-        return staffSays.allergen ? `Laut Personal mit ${allergenOf(staffSays)}` : 'Laut Personal Kontakt mit Erdnuss oder Lupine möglich';
+        return staffSays.allergen ? `Laut Personal mit ${allergenOf(staffSays)}` : 'Laut Personal nicht ohne Erdnuss und Lupine möglich';
       }
       if (findings.some((f) => f.source === 'staff' && f.level === 'unknown')) return 'Personal kann es nicht garantieren';
       return 'Nicht sicher';

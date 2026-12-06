@@ -6,15 +6,14 @@ import { parseMenuText } from '@/features/menu-input/parse-menu';
 import type { WishState } from '@/features/order/order-state';
 
 import { RESTAURANT_STAFF } from '../demo-staff';
-import { simulateDish, simulateKitchen } from '../simulate';
+import { simulateDish } from '../simulate';
 
 /** Plays the whole conversation for every dish of a demo menu with the prepared staff answers. */
 function simulate(menuId: string): Record<string, WishState> {
   const menu = DEMO_MENUS.find((m) => m.id === menuId)!;
   const persona = RESTAURANT_STAFF[menuId];
-  const kitchen = simulateKitchen(persona);
   const result: Record<string, WishState> = {};
-  for (const item of parseMenuText(menu.text, dishKnowledge)) result[item.name] = simulateDish(item, persona, kitchen);
+  for (const item of parseMenuText(menu.text, dishKnowledge)) result[item.name] = simulateDish(item, persona);
   return result;
 }
 
@@ -25,7 +24,7 @@ describe('demo restaurant staff', () => {
     for (const menu of DEMO_MENUS) expect(RESTAURANT_STAFF[menu.id]).toBeDefined();
   });
 
-  // Same results as before the general kitchen questions (M4): asking once per visit must not change any outcome.
+  // Same results as with the old question-by-question conversation: the shared question must not change any outcome.
   it.each([
     ['brasserie', 0],
     ['chouchou', 22],

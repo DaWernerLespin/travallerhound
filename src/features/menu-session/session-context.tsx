@@ -7,8 +7,7 @@ import { EMPTY_VERDICT, type DishRating, type StaffVerdict, type TravelerDecisio
 import { parseMenuText } from '@/features/menu-input/parse-menu';
 import type { MenuItem } from '@/features/menu-input/types';
 import { guestsWhoAte, withGuestFeedback } from '@/features/community/guests';
-import { effectiveVerdict } from '@/features/staff-chat/conversation';
-import { EMPTY_KITCHEN, type ChatMessage, type KitchenVerdict } from '@/features/staff-chat/types';
+import type { ChatMessage, DishAnswer } from '@/features/staff-chat/types';
 
 /**
  * One restaurant visit, in memory only (the MVP stores no data).
@@ -34,8 +33,10 @@ type SessionState = {
   ordered: Record<string, boolean>;
   /** The allergy was already explained to the staff in this restaurant (sent once per loaded menu). */
   introduced: boolean;
-  /** Answers to the general kitchen questions, asked once per visit. */
-  kitchen: KitchenVerdict;
+  /** Dishes already included in a question to the staff (shared question or "I'd also like …"). */
+  asked: string[];
+  /** The staff's answer per dish (open until final: a change waits for the traveller, "without" for a replacement). */
+  answers: Record<string, DishAnswer>;
 };
 
 type Action =
@@ -45,7 +46,8 @@ type Action =
   | { type: 'setDecision'; itemId: string; decision: TravelerDecision }
   | { type: 'markOrdered'; itemIds: string[] }
   | { type: 'markIntroduced' }
-  | { type: 'setKitchen'; kitchen: KitchenVerdict }
+  | { type: 'markAsked'; ids: string[] }
+  | { type: 'setAnswer'; id: string; answer: DishAnswer }
   | { type: 'addToWishlist'; itemId: string }
   | { type: 'removeFromWishlist'; itemId: string }
   | { type: 'setFocus'; itemId: string | null }
@@ -64,7 +66,8 @@ const INITIAL: SessionState = {
   notes: {},
   ordered: {},
   introduced: false,
-  kitchen: EMPTY_KITCHEN,
+  asked: [],
+  answers: {},
 };
 
 export function sessionReducer(state: SessionState, action: Action): SessionState {
@@ -74,7 +77,7 @@ export function sessionReducer(state: SessionState, action: Action): SessionStat
     case 'addMessage': {
       // The intro and each dish's result appear only once, even if they are triggered twice.
       const { kind, itemId } = action.message;
-      if (kind && state.messages.some((m) => m.kind === kind && m.itemId === itemId)) return state;
+      if (kind && kind !== 'info' && state.messages.some((m) => m.kind === kind && m.itemId === itemId)) return state;
       return { ...state, messages: [...state.messages, action.message] };
     }
     case 'setVerdict':
@@ -88,8 +91,10 @@ export function sessionReducer(state: SessionState, action: Action): SessionStat
     }
     case 'markIntroduced':
       return { ...state, introduced: true };
-    case 'setKitchen':
-      return { ...state, kitchen: action.kitchen };
+    case 'markAsked':
+      return { ...state, asked: [...state.asked, ...action.ids.filter((id) => !state.asked.includes(id))] };
+    case 'setAnswer':
+      return { ...state, answers: { ...state.answers, [action.id]: action.answer } };
     case 'addToWishlist':
       return state.wishlist.includes(action.itemId) ? state : { ...state, wishlist: [...state.wishlist, action.itemId] };
     case 'removeFromWishlist':
@@ -119,7 +124,8 @@ type SessionValue = SessionState & {
   setDecision: (itemId: string, decision: TravelerDecision) => void;
   markOrdered: (itemIds: string[]) => void;
   markIntroduced: () => void;
-  setKitchen: (kitchen: KitchenVerdict) => void;
+  markAsked: (ids: string[]) => void;
+  setAnswer: (id: string, answer: DishAnswer) => void;
   addToWishlist: (itemId: string) => void;
   removeFromWishlist: (itemId: string) => void;
   setFocus: (itemId: string | null) => void;
@@ -143,7 +149,8 @@ export function MenuSessionProvider({ children }: { children: ReactNode }) {
       setDecision: (itemId: string, decision: TravelerDecision) => dispatch({ type: 'setDecision', itemId, decision }),
       markOrdered: (itemIds: string[]) => dispatch({ type: 'markOrdered', itemIds }),
       markIntroduced: () => dispatch({ type: 'markIntroduced' }),
-      setKitchen: (kitchen: KitchenVerdict) => dispatch({ type: 'setKitchen', kitchen }),
+      markAsked: (ids: string[]) => dispatch({ type: 'markAsked', ids }),
+      setAnswer: (id: string, answer: DishAnswer) => dispatch({ type: 'setAnswer', id, answer }),
       addToWishlist: (itemId: string) => dispatch({ type: 'addToWishlist', itemId }),
       removeFromWishlist: (itemId: string) => dispatch({ type: 'removeFromWishlist', itemId }),
       setFocus: (itemId: string | null) => dispatch({ type: 'setFocus', itemId }),
@@ -164,17 +171,16 @@ export function useMenuSession(): SessionValue {
 
 /** Ratings for all menu items, including staff answers and the traveller's own decisions. */
 export function useRatings(): Record<string, DishRating> {
-  const { items, verdicts, decisions, kitchen, menuId } = useMenuSession();
+  const { items, verdicts, decisions, menuId } = useMenuSession();
   return useMemo(() => {
     const ratings: Record<string, DishRating> = {};
     for (const item of items) {
       const input = buildRatingInput(item, dishKnowledge);
-      const verdict = effectiveVerdict(verdicts[item.id] ?? EMPTY_VERDICT, kitchen, rateDish(input).findings);
-      const rating = applyTravelerDecision(rateDish(input, verdict), decisions[item.id]);
+      const rating = applyTravelerDecision(rateDish(input, verdicts[item.id] ?? EMPTY_VERDICT), decisions[item.id]);
       ratings[item.id] = withGuestFeedback(rating, guestsWhoAte(menuId, item));
     }
     return ratings;
-  }, [items, verdicts, decisions, kitchen, menuId]);
+  }, [items, verdicts, decisions, menuId]);
 }
 
 /** Rating before any staff answer – used to decide which questions to ask. */
