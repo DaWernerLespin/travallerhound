@@ -18,7 +18,11 @@ export type IconName =
   | 'plus'
   | 'speaker'
   | 'stop'
-  | 'list';
+  | 'list'
+  | 'search'
+  | 'filter'
+  | 'people'
+  | 'contact';
 
 /** Line icons from the Click-Dummy (24×24). */
 export function Icon({ name, size = 22, color = colors.ink }: { name: IconName; size?: number; color?: string }) {
@@ -33,6 +37,27 @@ export function Icon({ name, size = 22, color = colors.ink }: { name: IconName; 
 
 const PATHS: Record<IconName, React.ReactNode> = {
   plus: <Path d="M12 5v14M5 12h14" />,
+  search: (
+    <>
+      <Circle cx="11" cy="11" r="6.5" />
+      <Path d="m20 20-4.2-4.2" />
+    </>
+  ),
+  filter: <Path d="M4 6h16M7 12h10M10 18h4" />,
+  people: (
+    <>
+      <Circle cx="9" cy="8" r="3.2" />
+      <Path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5" />
+      <Path d="M15.5 5.2a3 3 0 0 1 0 5.6M17.5 14.4c1.6.7 2.7 2.3 3 4.6" />
+    </>
+  ),
+  // Two touching circles: contact between foods (cross-contamination).
+  contact: (
+    <>
+      <Circle cx="8.5" cy="12" r="5" />
+      <Circle cx="15.5" cy="12" r="5" />
+    </>
+  ),
   speaker: (
     <>
       <Path d="M4 9v6h4l5 4V5L8 9H4Z" />

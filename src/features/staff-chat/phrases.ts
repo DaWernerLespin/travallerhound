@@ -13,15 +13,30 @@ const PHRASES: Record<string, Template> = {
     fr: () =>
       'Bonjour ! Votre carte a l’air délicieuse et j’aimerais beaucoup manger chez vous. J’ai une allergie grave aux arachides et au lupin : même des traces infimes peuvent provoquer chez moi un choc allergique mortel. J’ai un médicament d’urgence sur moi. Je vais vous poser quelques questions rapides sur les plats. Merci beaucoup pour votre aide !',
   },
+  // General questions, once per visit.
+  ask_kitchen_peanut: {
+    de: () => 'Verwenden Sie in Ihrer Küche Erdnüsse oder Erdnussöl, zum Beispiel in der Fritteuse oder in Saucen?',
+    fr: () => 'Utilisez-vous des arachides ou de l’huile d’arachide dans votre cuisine, par exemple dans la friteuse ou les sauces ?',
+  },
+  ask_kitchen_lupin: {
+    de: () => 'Verwenden Sie Lupinen oder Lupinenmehl, zum Beispiel in Brot, Teig oder Gebäck?',
+    fr: () => 'Utilisez-vous du lupin ou de la farine de lupin, par exemple dans le pain, la pâte ou les pâtisseries ?',
+  },
+  ask_kitchen_cross: {
+    de: () =>
+      'Kommt bei Ihnen irgendein Gericht jemals mit Erdnüssen oder Lupinenmehl in Kontakt, zum Beispiel über dasselbe Öl, Brett oder Besteck?',
+    fr: () =>
+      'Est-ce qu’un plat entre parfois en contact avec des arachides ou de la farine de lupin, par exemple par la même huile, la même planche ou les mêmes ustensiles ?',
+  },
   ask_allergens: {
     de: (p) => `Enthält „${p.dish}“ Erdnüsse, Erdnussöl, Lupinen oder Lupinenmehl?`,
     fr: (p) => `Le plat « ${p.dish} » contient-il des arachides, de l’huile d’arachide, du lupin ou de la farine de lupin ?`,
   },
   ask_cross: {
     de: (p) =>
-      `Kann „${p.dish}“ ohne Kreuzkontamination zubereitet werden, mit sauberen Utensilien und ohne Öl, das mit Erdnüssen in Kontakt gekommen ist?`,
+      `Ist „${p.dish}“ jemals mit Erdnüssen oder Lupinenmehl in Kontakt gekommen, zum Beispiel über dasselbe Öl, Brett oder Besteck?`,
     fr: (p) =>
-      `Pouvez-vous préparer « ${p.dish} » sans contamination croisée, avec des ustensiles propres et sans huile ayant été en contact avec des arachides ?`,
+      `Le plat « ${p.dish} » a-t-il déjà été en contact avec des arachides ou de la farine de lupin, par exemple par la même huile, la même planche ou les mêmes ustensiles ?`,
   },
   ask_ingredient_peanut: {
     de: (p) => `Wird „${p.ingredientDe}“ mit Erdnüssen oder Erdnussöl zubereitet?`,
@@ -78,12 +93,32 @@ const PHRASES: Record<string, Template> = {
     fr: () => 'Je ne sais pas, je ne peux pas le garantir.',
   },
   reply_cross_none: {
-    de: () => 'Ja, wir verwenden saubere Utensilien und Öl ohne Erdnüsse. Keine Kreuzkontamination.',
-    fr: () => 'Oui, nous utiliserons des ustensiles propres et une huile sans arachide. Pas de contamination croisée.',
+    de: () => 'Nein, nie. Wir verwenden saubere Utensilien und Öl ohne Erdnüsse.',
+    fr: () => 'Non, jamais. Nous utilisons des ustensiles propres et une huile sans arachide.',
   },
   reply_cross_possible: {
-    de: () => 'Nein, in unserer Küche ist eine Kreuzkontamination möglich.',
-    fr: () => 'Non, une contamination croisée est possible dans notre cuisine.',
+    de: () => 'Ja, ein Kontakt ist in unserer Küche möglich.',
+    fr: () => 'Oui, un contact est possible dans notre cuisine.',
+  },
+  reply_cross_with_change: {
+    de: (p) => `Nein, wenn wir es so zubereiten: ${p.noteDe}.`,
+    fr: (p) => `Non, si nous le préparons ainsi : ${p.noteFr}.`,
+  },
+  reply_kitchen_no: {
+    de: () => 'Nein, das verwenden wir in unserer Küche nie.',
+    fr: () => 'Non, nous n’en utilisons jamais dans notre cuisine.',
+  },
+  reply_kitchen_yes: {
+    de: () => 'Ja, bei manchen Gerichten.',
+    fr: () => 'Oui, pour certains plats.',
+  },
+  reply_kitchen_cross_no: {
+    de: () => 'Nein, nie. Kein Gericht kommt damit in Kontakt.',
+    fr: () => 'Non, jamais. Aucun plat n’entre en contact avec ces produits.',
+  },
+  reply_kitchen_cross_yes: {
+    de: () => 'Ja, bei manchen Gerichten ist ein Kontakt möglich.',
+    fr: () => 'Oui, un contact est possible pour certains plats.',
   },
   reply_ingredient_no: {
     de: () => 'Nein, ohne Erdnüsse und ohne Lupinen.',

@@ -12,17 +12,25 @@ import { colors, fonts, radius } from '@/constants/theme';
 import { dishKnowledge } from '@/features/dish-db';
 import { buildRatingInput } from '@/features/dish-rating/build-input';
 import { dishIngredients } from '@/features/dish-rating/dish-ingredients';
-import { sourceLabel } from '@/features/dish-rating/rate-dish';
-import type { Finding, FindingSource } from '@/features/dish-rating/types';
-import { germanLabel } from '@/features/menu-input/german-label';
-import { sectionTitle } from '@/features/menu-input/section-names';
+import { groupFindings } from '@/features/dish-rating/group-findings';
+import type { DishStatus } from '@/features/dish-rating/types';
+import { guestsText, guestsWhoAte } from '@/features/community/guests';
+import { RiskGroups } from '@/components/risk-groups';
+import { frenchOriginal, germanTitle } from '@/features/menu-input/german-label';
+import { Icon } from '@/components/icon';
 import { useMenuSession, useRatings } from '@/features/menu-session/session-context';
 
-const SOURCE_ORDER: FindingSource[] = ['staff', 'name', 'menu', 'db'];
+/** What the risk box is called, depending on where the dish stands. */
+const GROUPS_TITLE: Record<DishStatus, string> = {
+  unsafe: 'Darum nicht geeignet',
+  undefined: 'Darauf fragt Bruno nach',
+  likely_safe: 'Darauf fragt Bruno nach',
+  safe: 'Vom Personal geklärt',
+};
 
 export default function DishDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { items, wishlist, addToWishlist, removeFromWishlist, setFocus } = useMenuSession();
+  const { items, menuId, wishlist, addToWishlist, removeFromWishlist, setFocus } = useMenuSession();
   const ratings = useRatings();
   const item = items.find((i) => i.id === id);
   const rating = item ? ratings[item.id] : undefined;
@@ -39,38 +47,40 @@ export default function DishDetailScreen() {
   const wished = wishlist.includes(item.id);
   const stated = rating.findings.some((f) => f.level === 'contains' && f.source !== 'staff');
   const ingredients = dishIngredients(buildRatingInput(item, dishKnowledge));
+  const guests = rating.status === 'unsafe' ? null : guestsWhoAte(menuId, item);
+  const groups = groupFindings(rating.findings);
+  const sub = [frenchOriginal(item), item.price && `${item.price}\u00a0€`].filter(Boolean).join(' · ');
 
   return (
     <SafeAreaView style={styles.screen}>
       <TopBar onBack={() => router.back()} />
       <ScrollView contentContainerStyle={styles.content}>
-        {item.section && <AppText variant="eyebrow">{sectionTitle(item.section)}</AppText>}
-        <AppText variant="display">{item.name}</AppText>
-        <Text style={styles.german}>{germanLabel(item)}</Text>
-
-        <View style={styles.statusBox}>
-          <StatusBadge status={rating.status} long />
-          <Text style={styles.reason}>{rating.reason}</Text>
+        {/* Badge above the title: long German compound words would otherwise break mid-word. */}
+        <View style={styles.badge}>
+          <StatusBadge status={rating.status} />
         </View>
+        <AppText variant="display">{germanTitle(item)}</AppText>
+        {sub ? <Text style={styles.german}>{sub}</Text> : null}
+        {item.generic && <Text style={styles.note}>Oberbegriff auf der Karte: welches Gericht genau, weiß nur das Personal.</Text>}
 
-        <Section title="So komme ich darauf">
-          {SOURCE_ORDER.map((source) => {
-            const findings = rating.findings.filter((f) => f.source === source);
-            if (findings.length === 0) return null;
-            return (
-              <View key={source} style={styles.sourceGroup}>
-                <Text style={styles.sourceTitle}>{sourceLabel(source)}</Text>
-                {findings.map((finding, index) => (
-                  <FindingRow key={`${source}-${index}`} finding={finding} />
-                ))}
-              </View>
-            );
-          })}
-          {rating.findings.length === 0 && (
+        {guests ? (
+          <View style={styles.guests}>
+            <Icon name="people" size={20} color={colors.brand} />
+            <View style={styles.flex}>
+              <Text style={styles.guestsTitle}>{guestsText(guests)}</Text>
+              <Text style={styles.guestsText}>Nutzer mit Erdnuss- oder Lupinenallergie, die es in diesem Restaurant nach dem Gespräch bestellt haben.</Text>
+            </View>
+          </View>
+        ) : null}
+
+        <Section title={GROUPS_TITLE[rating.status]}>
+          {groups.length > 0 ? (
+            <RiskGroups groups={groups} />
+          ) : (
             <Text style={styles.body}>
               {item.generic
                 ? 'Das ist ein Oberbegriff. Welches Gericht genau kommt, weiß nur das Personal.'
-                : 'Keine Hinweise auf Erdnuss oder Lupine gefunden.'}
+                : 'Keine Hinweise auf Erdnuss oder Lupine gefunden. Das Personal bestätigt es dir trotzdem.'}
             </Text>
           )}
         </Section>
@@ -78,10 +88,7 @@ export default function DishDetailScreen() {
         {ingredients.length > 0 && (
           <Section title="Zutaten">
             <IngredientChips entries={ingredients} />
-            {item.listedItems.length > 0 && <Text style={styles.note}>Auf der Karte: {item.listedItems.join(', ')}</Text>}
-            {ingredients.some((entry) => !entry.onMenu) && (
-              <Text style={styles.note}>* typische Zutaten aus meiner Datenbank. Jedes Restaurant kocht anders.</Text>
-            )}
+            {ingredients.some((entry) => !entry.onMenu) && <Text style={styles.note}>* typisch, steht nicht auf der Karte</Text>}
           </Section>
         )}
 
@@ -131,44 +138,19 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-const LEVEL_COLOR: Record<Finding['level'], string> = {
-  contains: colors.red,
-  hidden: colors.orange,
-  unknown: colors.orange,
-  none: colors.green,
-};
-
-function FindingRow({ finding }: { finding: Finding }) {
-  return (
-    <View style={styles.finding}>
-      <View style={[styles.findingDot, { backgroundColor: LEVEL_COLOR[finding.level] }]} />
-      <Text style={styles.findingText}>{finding.text}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.cream },
   pad: { padding: 24 },
   content: { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 24 },
-  german: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink, marginTop: 8 },
-  statusBox: {
-    marginTop: 18,
-    backgroundColor: colors.paper,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: '#ece9df',
-    padding: 16,
-    gap: 10,
-  },
-  reason: { fontFamily: fonts.body, fontSize: 14, lineHeight: 21, color: colors.ink },
+  badge: { marginBottom: 8 },
+  german: { fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.muted, marginTop: 6 },
+  flex: { flex: 1 },
+  guests: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', marginTop: 12, padding: 14, borderRadius: radius.card, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.cardLine },
+  guestsTitle: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
+  guestsText: { fontFamily: fonts.body, fontSize: 12.5, lineHeight: 18, color: colors.muted, marginTop: 2 },
+
   section: { marginTop: 22, paddingTop: 16, borderTopWidth: 1, borderTopColor: colors.line, gap: 8 },
   sectionTitle: { fontFamily: fonts.display, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase', color: colors.coral },
-  sourceGroup: { gap: 6, marginBottom: 6 },
-  sourceTitle: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.ink },
-  finding: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
-  findingDot: { width: 8, height: 8, borderRadius: 4, marginTop: 6 },
-  findingText: { flex: 1, fontFamily: fonts.body, fontSize: 13, lineHeight: 19, color: colors.ink },
   body: { fontFamily: fonts.body, fontSize: 14, lineHeight: 21, color: colors.ink },
   note: { fontFamily: fonts.body, fontSize: 12, lineHeight: 17, color: colors.muted },
   explainer: { marginTop: 18 },

@@ -36,7 +36,7 @@ describe('traveller decision after a free-text answer', () => {
     const start = sessionReducer(
       {
         items: [], sourceLabel: null, menuId: null, scanStartedAt: null, verdicts: {}, decisions: {},
-        messages: [], wishlist: [], focusId: null, notes: {}, ordered: {}, introduced: false,
+        messages: [], wishlist: [], focusId: null, notes: {}, ordered: {}, introduced: false, kitchen: { peanut: 'unasked', lupin: 'unasked', cross: 'unasked' },
       },
       { type: 'setDecision', itemId: 'a', decision: 'safe' },
     );

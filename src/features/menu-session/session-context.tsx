@@ -6,7 +6,9 @@ import { applyTravelerDecision, rateDish } from '@/features/dish-rating/rate-dis
 import { EMPTY_VERDICT, type DishRating, type StaffVerdict, type TravelerDecision } from '@/features/dish-rating/types';
 import { parseMenuText } from '@/features/menu-input/parse-menu';
 import type { MenuItem } from '@/features/menu-input/types';
-import type { ChatMessage } from '@/features/staff-chat/types';
+import { guestsWhoAte, withGuestFeedback } from '@/features/community/guests';
+import { effectiveVerdict } from '@/features/staff-chat/conversation';
+import { EMPTY_KITCHEN, type ChatMessage, type KitchenVerdict } from '@/features/staff-chat/types';
 
 /**
  * One restaurant visit, in memory only (the MVP stores no data).
@@ -32,6 +34,8 @@ type SessionState = {
   ordered: Record<string, boolean>;
   /** The allergy was already explained to the staff in this restaurant (sent once per loaded menu). */
   introduced: boolean;
+  /** Answers to the general kitchen questions, asked once per visit. */
+  kitchen: KitchenVerdict;
 };
 
 type Action =
@@ -41,6 +45,7 @@ type Action =
   | { type: 'setDecision'; itemId: string; decision: TravelerDecision }
   | { type: 'markOrdered'; itemIds: string[] }
   | { type: 'markIntroduced' }
+  | { type: 'setKitchen'; kitchen: KitchenVerdict }
   | { type: 'addToWishlist'; itemId: string }
   | { type: 'removeFromWishlist'; itemId: string }
   | { type: 'setFocus'; itemId: string | null }
@@ -59,6 +64,7 @@ const INITIAL: SessionState = {
   notes: {},
   ordered: {},
   introduced: false,
+  kitchen: EMPTY_KITCHEN,
 };
 
 export function sessionReducer(state: SessionState, action: Action): SessionState {
@@ -82,6 +88,8 @@ export function sessionReducer(state: SessionState, action: Action): SessionStat
     }
     case 'markIntroduced':
       return { ...state, introduced: true };
+    case 'setKitchen':
+      return { ...state, kitchen: action.kitchen };
     case 'addToWishlist':
       return state.wishlist.includes(action.itemId) ? state : { ...state, wishlist: [...state.wishlist, action.itemId] };
     case 'removeFromWishlist':
@@ -111,6 +119,7 @@ type SessionValue = SessionState & {
   setDecision: (itemId: string, decision: TravelerDecision) => void;
   markOrdered: (itemIds: string[]) => void;
   markIntroduced: () => void;
+  setKitchen: (kitchen: KitchenVerdict) => void;
   addToWishlist: (itemId: string) => void;
   removeFromWishlist: (itemId: string) => void;
   setFocus: (itemId: string | null) => void;
@@ -134,6 +143,7 @@ export function MenuSessionProvider({ children }: { children: ReactNode }) {
       setDecision: (itemId: string, decision: TravelerDecision) => dispatch({ type: 'setDecision', itemId, decision }),
       markOrdered: (itemIds: string[]) => dispatch({ type: 'markOrdered', itemIds }),
       markIntroduced: () => dispatch({ type: 'markIntroduced' }),
+      setKitchen: (kitchen: KitchenVerdict) => dispatch({ type: 'setKitchen', kitchen }),
       addToWishlist: (itemId: string) => dispatch({ type: 'addToWishlist', itemId }),
       removeFromWishlist: (itemId: string) => dispatch({ type: 'removeFromWishlist', itemId }),
       setFocus: (itemId: string | null) => dispatch({ type: 'setFocus', itemId }),
@@ -154,15 +164,17 @@ export function useMenuSession(): SessionValue {
 
 /** Ratings for all menu items, including staff answers and the traveller's own decisions. */
 export function useRatings(): Record<string, DishRating> {
-  const { items, verdicts, decisions } = useMenuSession();
+  const { items, verdicts, decisions, kitchen, menuId } = useMenuSession();
   return useMemo(() => {
     const ratings: Record<string, DishRating> = {};
     for (const item of items) {
-      const rating = rateDish(buildRatingInput(item, dishKnowledge), verdicts[item.id] ?? EMPTY_VERDICT);
-      ratings[item.id] = applyTravelerDecision(rating, decisions[item.id]);
+      const input = buildRatingInput(item, dishKnowledge);
+      const verdict = effectiveVerdict(verdicts[item.id] ?? EMPTY_VERDICT, kitchen, rateDish(input).findings);
+      const rating = applyTravelerDecision(rateDish(input, verdict), decisions[item.id]);
+      ratings[item.id] = withGuestFeedback(rating, guestsWhoAte(menuId, item));
     }
     return ratings;
-  }, [items, verdicts, decisions]);
+  }, [items, verdicts, decisions, kitchen, menuId]);
 }
 
 /** Rating before any staff answer – used to decide which questions to ask. */

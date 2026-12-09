@@ -437,9 +437,14 @@ export function germanSection(section: string): string | null {
   return LOOKUP.get(core) ?? null;
 }
 
-/** "Entrées · Vorspeisen"; just the French title when unknown or identical. */
+/** "Vorspeisen · Entrées" (German first, the French original after it); just the French title when unknown or identical. */
 export function sectionTitle(section: string): string {
   const de = germanSection(section);
   if (!de || normalizeFrench(de) === normalizeFrench(section)) return section;
-  return `${section} · ${de}`;
+  return `${de} · ${section}`;
+}
+
+/** Short name for tabs: German if known, else the French title. */
+export function sectionShort(section: string): string {
+  return germanSection(section) ?? section;
 }

@@ -21,12 +21,22 @@ export interface TextTranslator {
   translate(text: string, from: Language, to: Language): Promise<string>;
 }
 
-export type QuestionTopic = 'allergens' | 'cross' | 'ingredient';
+export type QuestionTopic = 'allergens' | 'cross' | 'ingredient' | 'kitchen';
+
+/** General questions about the whole kitchen, asked once per visit (not per dish). */
+export type KitchenTopic = 'peanut' | 'lupin' | 'cross';
+
+/** The staff's answers to the general kitchen questions. */
+export type KitchenVerdict = Record<KitchenTopic, StaffAnswer>;
+
+export const EMPTY_KITCHEN: KitchenVerdict = { peanut: 'unasked', lupin: 'unasked', cross: 'unasked' };
 
 export type Question = {
   id: string;
   topic: QuestionTopic;
   ingredientId?: string;
+  /** Only for topic `kitchen`. */
+  kitchen?: KitchenTopic;
   /** Short German label for the question button. */
   label: string;
   phrase: Phrase;
@@ -35,6 +45,8 @@ export type Question = {
 /** Effect of a staff answer on the verdict. `ingredient` applies to the question's ingredient. */
 export type ReplyEffect = Partial<Pick<StaffVerdict, 'peanut' | 'lupin' | 'crossContamination'>> & {
   ingredient?: StaffAnswer;
+  /** Answer to a general kitchen question (applies to the question's kitchen topic, for every dish). */
+  kitchen?: StaffAnswer;
 };
 
 export type StaffReply = {

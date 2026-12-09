@@ -4,9 +4,9 @@ import { colors, fonts } from '@/constants/theme';
 import type { IngredientEntry } from '@/features/dish-rating/dish-ingredients';
 
 const LOOK: Record<IngredientEntry['level'], { color: string; background: string }> = {
-  contains: { color: colors.red, background: colors.redSoft },
-  hidden: { color: colors.orangeText, background: colors.orangeSoft },
-  unknown: { color: colors.orangeText, background: colors.orangeSoft },
+  contains: { color: colors.statusRed, background: colors.statusRedSoft },
+  hidden: { color: colors.statusYellowText, background: colors.statusYellowSoft },
+  unknown: { color: colors.statusYellowText, background: colors.statusYellowSoft },
   none: { color: colors.ink, background: colors.paper },
 };
 
@@ -37,7 +37,7 @@ const styles = StyleSheet.create({
     gap: 5,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#ece9df',
+    borderColor: colors.cardLine,
     paddingVertical: 5,
     paddingHorizontal: 10,
   },

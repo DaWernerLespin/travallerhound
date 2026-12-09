@@ -93,7 +93,7 @@ describe('visit session', () => {
       focusId: null,
       notes: {},
       ordered: {},
-      introduced: false,
+      introduced: false, kitchen: { peanut: 'unasked', lupin: 'unasked', cross: 'unasked' },
     },
     { type: 'loadMenu', items: [], sourceLabel: 'Demo', menuId: null, now: 0 },
   );
