@@ -28,7 +28,7 @@ describe('demo restaurant staff', () => {
   it.each([
     ['brasserie', 0],
     ['chouchou', 22],
-    ['bistro-saison', 10],
+    ['bistro-saison', 11],
     ['tgv-bistro', 8],
     ['desserts-marocains', 7],
     ['grande-brasserie', 52],

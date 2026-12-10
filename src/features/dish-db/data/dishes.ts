@@ -516,6 +516,8 @@ export const DISHES: Dish[] = [
   dish('dessert-agrumes', 'Agrumes', 'Zitrusfrüchte-Dessert', 'Zitrusfrüchte, teils mit Gebäck.', ['fruits', 'sucre'], ['salade d agrumes']),
   dish('chocolat-liegeois', 'Chocolat liégeois', 'Schokoladen-Liégeois', 'Schokoladeneis mit Schokoladensauce und Sahne.', ['glace', 'chocolat', 'creme'], []),
   dish('coupe-pina-colada', 'Coupe piña colada', 'Eisbecher Piña Colada', 'Kokos- und Ananassorbet mit Sahne.', ['glace', 'noix-coco', 'ananas', 'creme'], ['pina colada']),
+  dish('coupe-tarte-citron', 'Coupe tarte citron', 'Zitronen-Eisbecher', 'Zitronen- und Limettensorbet mit Mürbekeks, Sahne und Mandeln.', ['glace', 'fruits', 'sable', 'creme', 'amande'], ['tarte citron']),
+  dish('coupe-fraisier-melba', 'Coupe fraisier Melba', 'Erdbeer-Eisbecher', 'Erdbeeren mit Erdbeersorbet, Vanilleeis, Sahne und Erdbeersauce.', ['glace', 'fruits', 'creme'], ['fraisier melba']),
   dish('coupe-pistache', 'Coupe pistache', 'Pistazien-Eisbecher', 'Pistazien- und Schokoladeneis mit Sahne.', ['glace', 'pistache', 'chocolat', 'creme'], ['pistachio']),
   dish('dattes', 'Dattes', 'Datteln', 'Frische Datteln am Zweig.', ['datte'], ['datte en branche', 'dattes fraiches']),
   dish('patisserie-orientale', 'Pâtisserie orientale', 'Orientalisches Gebäck', 'Honiggebäck mit Mandeln oder anderen Nüssen. In Marokko werden teils auch Erdnüsse verwendet.', ['patisserie', 'amande', 'noix', 'sucre'], ['patisseries orientales']),

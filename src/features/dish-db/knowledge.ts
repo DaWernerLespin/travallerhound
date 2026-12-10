@@ -79,16 +79,22 @@ export class CuratedDishKnowledge implements DishKnowledge {
 
     let best: DishMatch | null = null;
     let bestLength = 0;
+    let bestExact = false;
     for (const candidate of this.dishNames) {
-      const score =
-        candidate.normalized === normalized
-          ? 1
-          : Math.max(tokenSimilarity(nameTokens, candidate.tokens), containmentScore(nameTokens, candidate.tokens));
+      const exact = candidate.normalized === normalized;
+      const score = exact
+        ? 1
+        : Math.max(tokenSimilarity(nameTokens, candidate.tokens), containmentScore(nameTokens, candidate.tokens));
+      // An exact name or alias beats a fuzzy match with the same score (e.g. "Tarte citron" the ice cream coupe).
       const better =
-        !best || score > best.score || (score === best.score && candidate.normalized.length > bestLength);
+        !best ||
+        score > best.score ||
+        (score === best.score && exact && !bestExact) ||
+        (score === best.score && exact === bestExact && candidate.normalized.length > bestLength);
       if (better) {
         best = { dish: candidate.dish, score };
         bestLength = candidate.normalized.length;
+        bestExact = exact;
       }
     }
     return best && best.score >= MATCH_THRESHOLD ? best : null;
