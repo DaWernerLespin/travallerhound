@@ -51,7 +51,8 @@ type Action =
   | { type: 'addToWishlist'; itemId: string }
   | { type: 'removeFromWishlist'; itemId: string }
   | { type: 'setFocus'; itemId: string | null }
-  | { type: 'toggleNote'; itemId: string; noteId: string; on?: boolean };
+  | { type: 'toggleNote'; itemId: string; noteId: string; on?: boolean }
+  | { type: 'reset' };
 
 const INITIAL: SessionState = {
   items: [],
@@ -72,6 +73,8 @@ const INITIAL: SessionState = {
 
 export function sessionReducer(state: SessionState, action: Action): SessionState {
   switch (action.type) {
+    case 'reset':
+      return INITIAL;
     case 'loadMenu':
       return { ...INITIAL, items: action.items, sourceLabel: action.sourceLabel, menuId: action.menuId, scanStartedAt: action.now };
     case 'addMessage': {
@@ -124,6 +127,8 @@ type SessionValue = SessionState & {
   setDecision: (itemId: string, decision: TravelerDecision) => void;
   markOrdered: (itemIds: string[]) => void;
   markIntroduced: () => void;
+  /** Back to the start: empty menu, Wunschliste, chat and order ("Neu starten" on the end screen). */
+  reset: () => void;
   markAsked: (ids: string[]) => void;
   setAnswer: (id: string, answer: DishAnswer) => void;
   addToWishlist: (itemId: string) => void;
@@ -149,6 +154,7 @@ export function MenuSessionProvider({ children }: { children: ReactNode }) {
       setDecision: (itemId: string, decision: TravelerDecision) => dispatch({ type: 'setDecision', itemId, decision }),
       markOrdered: (itemIds: string[]) => dispatch({ type: 'markOrdered', itemIds }),
       markIntroduced: () => dispatch({ type: 'markIntroduced' }),
+      reset: () => dispatch({ type: 'reset' }),
       markAsked: (ids: string[]) => dispatch({ type: 'markAsked', ids }),
       setAnswer: (id: string, answer: DishAnswer) => dispatch({ type: 'setAnswer', id, answer }),
       addToWishlist: (itemId: string) => dispatch({ type: 'addToWishlist', itemId }),

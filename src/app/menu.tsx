@@ -71,7 +71,7 @@ export default function MenuInputScreen() {
                 disabled={!FEATURES.menuPhoto}
               />
               <Pressable onPress={() => setDemosOpen(true)} style={styles.demoLink} accessibilityRole="button">
-                <Text style={styles.demoLinkText}>Demo-Karte ohne QR-Code öffnen</Text>
+                <Text style={styles.demoLinkText}>Karte ohne QR-Code öffnen</Text>
               </Pressable>
             </View>
           )}
@@ -87,7 +87,7 @@ export default function MenuInputScreen() {
         <Pressable style={styles.dim} onPress={() => setDemosOpen(false)} accessibilityLabel="Schließen" />
         <View style={styles.sheet}>
           <View style={styles.grip} />
-          <Text style={styles.sheetTitle}>Demo-Karten</Text>
+          <Text style={styles.sheetTitle}>Restaurants in der Nähe</Text>
           <View style={styles.demoList}>
             {SHOWN_DEMO_MENUS.map((menu, index) => (
               <Pressable

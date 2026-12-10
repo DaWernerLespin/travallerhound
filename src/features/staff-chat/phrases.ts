@@ -19,13 +19,23 @@ const PHRASES: Record<string, Template> = {
   // The shared question for all dishes of the Wunschliste (one round), and the short one for dishes added later.
   ask_round: {
     de: (p) =>
-      `Ich möchte gerne ${p.listDe}. Können Sie ${p.one === '1' ? 'das' : 'diese'} ganz ohne Erdnüsse und Lupinen zubereiten, auch ohne Erdnussöl oder Lupinenmehl? Wenn Sie unsicher sind, sagen Sie bitte lieber Nein.`,
+      `Ich möchte gerne ${p.listDe}. Können Sie ${p.one === '1' ? 'das' : 'diese'} ganz ohne Erdnüsse und Lupinen zubereiten, also auch ohne Erdnussöl oder Lupinenmehl, und ohne Kontakt über Besteck oder Oberflächen? Wenn Sie unsicher sind, sagen Sie bitte lieber Nein.`,
     fr: (p) =>
-      `Je souhaiterais commander ${p.listFr}. Pouvez-vous ${p.one === '1' ? 'le' : 'les'} préparer entièrement sans arachides ni lupin, y compris sans huile d’arachide ni farine de lupin ? Si vous avez un doute, dites plutôt non, s’il vous plaît.`,
+      `Je souhaiterais commander ${p.listFr}. Pouvez-vous ${p.one === '1' ? 'le' : 'les'} préparer entièrement sans arachides ni lupin, donc aussi sans huile d’arachide ni farine de lupin, et sans contact par les ustensiles ou les surfaces ? Si vous avez un doute, dites plutôt non, s’il vous plaît.`,
   },
   ask_more: {
-    de: (p) => `Ich würde noch ${p.listDe} dazunehmen. Geht das auch ohne Erdnüsse und Lupinen?`,
-    fr: (p) => `J’aimerais aussi prendre ${p.listFr}. Est-ce possible aussi sans arachides ni lupin ?`,
+    de: (p) => `Ich würde noch ${p.listDe} dazunehmen. Geht das auch ohne Erdnüsse und Lupinen und ohne Kontakt über Besteck oder Oberflächen?`,
+    fr: (p) => `J’aimerais aussi prendre ${p.listFr}. Est-ce possible aussi sans arachides ni lupin, et sans contact par les ustensiles ou les surfaces ?`,
+  },
+  /** The traveller declines a change the staff suggested, so the staff knows the dish is off. */
+  drop_dish: {
+    de: (p) => `${p.dishDe} lasse ich dann lieber weg.`,
+    fr: (p) => `Je préfère alors ne pas prendre : ${p.dishFr}.`,
+  },
+  /** Helpful staff checks with the kitchen before answering (own message). */
+  kitchen_check: {
+    de: () => 'Ich frage kurz in der Küche nach.',
+    fr: () => 'Je demande en cuisine.',
   },
   ask_replacement: {
     de: (p) => `Gibt es für ${p.componentDe} einen Ersatz?`,

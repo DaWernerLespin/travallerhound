@@ -44,12 +44,11 @@ describe('answer for a whole dish', () => {
 });
 
 describe('what the staff says', () => {
-  it('answers dish first, one line per dish, after checking with the kitchen', () => {
+  it('answers dish first, one line per dish', () => {
     const { item, findings } = findingsOf('Steak frites');
     const line = answerLine(item, { kind: 'no' }, findings);
     expect(line.fr).toBe(`${item.name} : non, malheureusement pas.`);
-    expect(roundAnswer([line], true).de.startsWith('Ich frage kurz in der Küche nach')).toBe(true);
-    expect(roundAnswer([line], false).de).toBe(line.de);
+    expect(roundAnswer([line, line]).de).toBe(`${line.de}\n${line.de}`);
   });
 
   it('lists dishes naturally', () => {

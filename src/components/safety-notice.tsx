@@ -6,7 +6,7 @@ import { Icon } from './icon';
 import { PrimaryButton } from './primary-button';
 
 /**
- * Order notice from the Click-Dummy. Monitoring is NOT active in the MVP – the dialog says so.
+ * Order notice from the Click-Dummy. Monitoring is not built in the MVP; the app never says it's a demo.
  * `onSkip`: order without the check-ins, e.g. when the traveller is with someone who can help.
  */
 export function SafetyNotice({
@@ -33,7 +33,6 @@ export function SafetyNotice({
           <Text style={styles.body}>• Bruno setzt automatisch einen Notruf ab.</Text>
           <Text style={styles.body}>• Ein hörbarer Alarm wird ausgelöst.</Text>
           <Text style={styles.body}>• Deine EpiPen-Anleitung erscheint auf Französisch, Deutsch und Englisch.</Text>
-          <Text style={styles.prototype}>Hinweis: In dieser Demo wird nur diese Mitteilung gezeigt. Die Überwachung ist nicht aktiv.</Text>
           <View style={styles.actions}>
             <PrimaryButton label="Verstanden & bestellen" icon="check" onPress={onConfirm} />
             <PrimaryButton label="Ich bin in Begleitung, ohne Überwachung bestellen" variant="outline" onPress={onSkip} />
@@ -60,6 +59,5 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.display, fontSize: 22, color: colors.ink, marginBottom: 4 },
   body: { fontFamily: fonts.body, fontSize: 14, lineHeight: 21, color: colors.ink },
   bold: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink, marginTop: 8 },
-  prototype: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.orangeText, marginTop: 10 },
   actions: { gap: 10, marginTop: 16 },
 });

@@ -104,7 +104,7 @@ export default function DishDetailScreen() {
             <PrimaryButton label="Zurück zur Karte" icon="arrow" variant="outline" onPress={() => router.back()} />
           </>
         ) : rating.status === 'safe' ? (
-          <PrimaryButton label="Zur Bestellliste" icon="list" onPress={() => router.push('/bestellung')} />
+          <PrimaryButton label="Zur Übersicht" icon="list" onPress={() => router.push('/bestellung')} />
         ) : (
           <>
             <PrimaryButton
