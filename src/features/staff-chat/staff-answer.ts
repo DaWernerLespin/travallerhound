@@ -63,25 +63,25 @@ export function answerLine(item: MenuItem, answer: DishAnswer, findings: Finding
       return { de: `${de}: ja.`, fr: `${fr} : oui.` };
     case 'change': {
       const note = findNote(answer.noteId);
-      return { de: `${de}: ja, mit einer Änderung: ${note?.de ?? '…'}.`, fr: `${fr} : oui, avec une modification : ${note?.fr ?? '…'}.` };
+      return { de: `${de}: ja, mit einer Änderung: ${note?.de ?? 'nach Absprache'}.`, fr: `${fr} : oui, avec une modification : ${note?.fr ?? 'à voir ensemble'}.` };
     }
     case 'without': {
       const part = componentOf(findings, answer.componentId);
       return { de: `${de}: ja, aber nur ohne ${part.de}.`, fr: `${fr} : oui, mais seulement sans ${part.fr}.` };
     }
     case 'no':
+    case 'declined':
       return { de: `${de}: nein, leider nicht.`, fr: `${fr} : non, malheureusement pas.` };
     case 'unsure':
       return { de: `${de}: das weiß ich nicht.`, fr: `${fr} : je ne sais pas.` };
   }
 }
 
-/** The staff's whole answer to a round, one line per dish; helpful staff first checks with the kitchen. */
-export function roundAnswer(lines: Line[], checksKitchen: boolean): Line {
-  const opener = checksKitchen ? { de: 'Ich frage kurz in der Küche nach …\n', fr: 'Je demande en cuisine …\n' } : { de: '', fr: '' };
+/** The staff's whole answer to a round, one line per dish. */
+export function roundAnswer(lines: Line[]): Line {
   return {
-    de: opener.de + lines.map((line) => line.de).join('\n'),
-    fr: opener.fr + lines.map((line) => line.fr).join('\n'),
+    de: lines.map((line) => line.de).join('\n'),
+    fr: lines.map((line) => line.fr).join('\n'),
   };
 }
 

@@ -231,7 +231,7 @@ export default function AnalysisScreen() {
           )}
           {(overview.confirmed.length > 0 || overview.pending.length === 0) && (
             <PrimaryButton
-              label={`Bestellliste (${overview.confirmed.length})`}
+              label={`Übersicht (${overview.confirmed.length})`}
               icon="list"
               variant={overview.pending.length > 0 ? 'outline' : 'ink'}
               onPress={() => router.push('/bestellung')}

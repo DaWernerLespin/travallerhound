@@ -1,11 +1,12 @@
 import { router, useIsFocused } from 'expo-router';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ChatBubble } from '@/components/chat-bubble';
 import { FreeTextInput } from '@/components/free-text-input';
 import { Icon } from '@/components/icon';
+import { SafetyNotice } from '@/components/safety-notice';
 import { FEATURES } from '@/constants/features';
 import { colors, fonts, radius } from '@/constants/theme';
 import type { TravelerDecision } from '@/features/dish-rating/types';
@@ -22,9 +23,10 @@ const back = () => (router.canGoBack() ? router.back() : router.replace('/analys
 
 /**
  * The one staff conversation of the visit. The chat is the focus:
- * - header: back, progress (one segment per Wunschliste dish), the only way to the Bestellliste
+ * - header: back, progress (one segment per Wunschliste dish), the only way to the Übersicht
  * - chat: messages + a clear result card per dish (safe / not safe)
- * - dock: the traveller's yes to a change the staff suggested, free text (later), "add more dishes" last
+ * - dock: the traveller's yes to a change the staff suggested, "done ordering?" at the end, free text, "add more dishes" last
+ * - "Fertig bestellt" → monitoring notice → Bestellt screen (nothing more is sent: the staff knows the dishes from the chat)
  * Colours: neutral, green/red only as verdict signal, accent yellow only when all dishes are checked.
  */
 export default function VisitChatScreen() {
@@ -33,6 +35,13 @@ export default function VisitChatScreen() {
   const scrollRef = useRef<ScrollViewInstance>(null);
   const { pending, confirmed } = chat.overview;
   const total = chat.wishlist.length;
+  const [noticeVisible, setNoticeVisible] = useState(false);
+  /** Ordering ends the visit: the "Bestellt" screen replaces the chat, nothing comes after it. */
+  const finish = () => {
+    setNoticeVisible(false);
+    chat.finish();
+    router.replace('/bestellt');
+  };
   const allChecked = total > 0 && pending.length === 0;
   /** Accent only once every dish is checked and at least one can be ordered. */
   const orderReady = allChecked && confirmed.length > 0;
@@ -53,11 +62,11 @@ export default function VisitChatScreen() {
           onPress={() => router.push('/bestellung')}
           style={[styles.order, orderReady && styles.orderReady]}
           accessibilityRole="button"
-          accessibilityLabel={`Bestellliste, ${confirmed.length} Gerichte`}
+          accessibilityLabel={`Übersicht, ${confirmed.length} Gerichte`}
         >
           <Icon name="list" size={16} color={orderReady ? colors.white : colors.ink} />
           <Text style={[styles.orderText, orderReady && styles.orderTextReady]}>
-            Bestellliste {confirmed.length}
+            Übersicht {confirmed.length}
             {orderReady ? ' →' : ''}
           </Text>
         </Pressable>
@@ -87,10 +96,19 @@ export default function VisitChatScreen() {
       ) : (
         <View style={styles.dock}>
           {chat.pendingChange && (
-            <ConfirmChange
-              name={germanName(chat.pendingChange.item) ?? ''}
-              change={chat.pendingChange.change}
+            <QuestionRow
+              question={`${germanName(chat.pendingChange.item) ?? ''}: ${chat.pendingChange.change}, passt das für dich?`}
+              yes="Ja"
+              no="Lieber nicht"
               onAnswer={chat.confirmChange}
+            />
+          )}
+          {chat.canFinish && (
+            <QuestionRow
+              question="Bist du fertig mit Bestellen?"
+              yes="Fertig bestellt"
+              no="Mehr hinzufügen"
+              onAnswer={(done) => (done ? setNoticeVisible(true) : router.push('/analysis'))}
             />
           )}
           <FreeTextInput
@@ -100,11 +118,14 @@ export default function VisitChatScreen() {
             errorLabel="Übersetzung fehlgeschlagen. Bitte erneut versuchen."
             onSend={chat.askFree}
           />
-          <Pressable onPress={() => router.push('/analysis')} hitSlop={8} accessibilityRole="button">
-            <Text style={styles.add}>+ Weitere Gerichte hinzufügen</Text>
-          </Pressable>
+          {!chat.canFinish && (
+            <Pressable onPress={() => router.push('/analysis')} hitSlop={8} accessibilityRole="button">
+              <Text style={styles.add}>+ Weitere Gerichte hinzufügen</Text>
+            </Pressable>
+          )}
         </View>
       )}
+      <SafetyNotice visible={noticeVisible} onCancel={() => setNoticeVisible(false)} onConfirm={finish} onSkip={finish} />
     </SafeAreaView>
   );
 }
@@ -130,7 +151,7 @@ function Message({ message, name, notes }: { message: ChatMessage; name?: string
           </Text>
           <Text style={styles.resultText}>
             {safe
-              ? withNotes('Auf der Bestellliste', notes ?? [], 'de').replace('Bestellliste, ', 'Bestellliste · ')
+              ? withNotes('Auf der Übersicht', notes ?? [], 'de').replace('Übersicht, ', 'Übersicht · ')
               : `Aus Sicherheitsgründen. ${message.de}`}
           </Text>
         </View>
@@ -141,19 +162,17 @@ function Message({ message, name, notes }: { message: ChatMessage; name?: string
   return <ChatBubble side={message.side} fr={message.fr} de={message.de} free={message.free} />;
 }
 
-/** The staff suggested a change: the traveller says whether it's fine for them. */
-function ConfirmChange({ name, change, onAnswer }: { name: string; change: string; onAnswer: (accept: boolean) => void }) {
+/** A yes/no question to the traveller (a change the staff suggested, or whether they're done ordering). */
+function QuestionRow({ question, yes, no, onAnswer }: { question: string; yes: string; no: string; onAnswer: (yes: boolean) => void }) {
   return (
     <View style={styles.confirm}>
-      <Text style={styles.decisionText}>
-        {name}: {change}, passt das für dich?
-      </Text>
+      <Text style={styles.decisionText}>{question}</Text>
       <View style={styles.decisionButtons}>
         <Pressable onPress={() => onAnswer(true)} style={({ pressed }) => [styles.decide, styles.decideSafe, pressed && styles.pressed]} accessibilityRole="button">
-          <Text style={styles.decideText}>Ja</Text>
+          <Text style={styles.decideText}>{yes}</Text>
         </Pressable>
         <Pressable onPress={() => onAnswer(false)} style={({ pressed }) => [styles.decide, styles.decideNo, pressed && styles.pressed]} accessibilityRole="button">
-          <Text style={styles.decideNoText}>Lieber nicht</Text>
+          <Text style={styles.decideNoText}>{no}</Text>
         </Pressable>
       </View>
     </View>

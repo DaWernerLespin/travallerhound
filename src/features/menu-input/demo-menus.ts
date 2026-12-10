@@ -14,7 +14,7 @@ export type DemoMenu = {
 
 export const CHOUCHOU_MENU: DemoMenu = {
   id: 'chouchou',
-  title: 'Chouchou Restaurant & Bar, Paris',
+  title: 'Chouchou Restaurant & Bar',
   description: 'Echte Speisekarte (Vorspeisen & Salate)',
   fileSize: 898423,
   text: `ENTRÉES
@@ -132,35 +132,36 @@ export const BISTRO_SAISON_MENU: DemoMenu = {
   text: `ENTRÉES
 Velouté de courge: éclats de marrons 9,00
 Poireaux vinaigrette et œuf mimosa 10,00
-Salade de haricots coco: tomates séchées, magret fumé, poire 10,00
+Salade haricots coco: tomates séchées, magret fumé et poire 10,00
 Carpaccio de saumon: vinaigrette miso et passion 14,00
-Crème de pommes de terre et oignons: toast au comté, crème de truffe 15,00
-Escargots: chorizo, crème d'ail 12,00
-Ceviche de dorade: purée de haricots coco, crème de coco aux marrons 14,00
+Crème de pommes de terre et oignons: toast au comté et crème de truffe 15,00
+8 Escargots: chorizo et crème d'ail 12,00
+Ceviche de dorade: purée de haricots coco et crème de coco aux marrons 14,00
 
 PLATS
 Risotto aux champignons 14,00
-Magret de canard: tatin de légumes, jus au vinaigre balsamique 19,00
+Magret de canard: tatin de légumes et jus au vinaigre balsamique 19,00
 Filet de volaille aux morilles: purée de pommes de terre 27,00
-Côte de veau: purée de céleri, sauce Périgueux 31,00
-Tartare de bœuf: pommes frites 18,00
-Filet de maigre: butternut rôtie, beurre blanc à l'orange safrané 18,00
-Cabillaud: fregola, bouillon de champignons à la moelle 20,00
+Côte de veau: purée de céleri et sauce Périgueux 31,00
+Tartare de bœuf préparé par nos soins: pommes frites 18,00
+Filet de maigre: butternut rôtie et beurre blanc à l'orange safrané 18,00
+Cabillaud: fregola et bouillon de champignon à la moelle 20,00
 
 FROMAGES
-Saint-Marcellin 8,00
+1/2 Saint Marcelin (Maison Cellerier) 4,50
+Saint Marcelin entier (Maison Cellerier) 8,00
 
 DESSERTS
 Pain perdu aux poires et noisettes 8,00
 Pomme rôtie: ganache marron et rhum, crumble 8,00
 Moelleux au chocolat: crème fraîche épicée 8,00
-Agrumes: gelée à l'hibiscus, gâteau au yaourt de brebis 8,00
-Café gourmand 9,00
+Agrumes: gelée à l'hibiscus et gâteau au yaourt de brebis 8,00
+Café des gourmands 9,00
 
 GLACES
-Fraisier Melba: fraise, sorbet fraise, glace vanille, chantilly, coulis de fraise 13,00
+Fraisier Melba: fraise fraîche, sorbet fraise, glace vanille, chantilly, coulis fraise 13,00
 Chocolat liégeois: glace chocolat, glace vanille, glaçage chocolat, chantilly, amandes 12,00
-Pina colada: sorbet coco, sorbet ananas, chantilly, ananas 13,00
+Pina colada: sorbet coco, sorbet ananas, chantilly, ananas frais, glaçage exotique 13,00
 Tarte citron: sorbet citron, sorbet citron vert, sablé breton, chantilly, amandes 12,00
 Pistachio: glace chocolat, glace pistache, glaçage chocolat, chantilly 12,00`,
 };
@@ -211,7 +212,7 @@ Coupe Marrakech: chocolat noir, menthe 9,50`,
 /** Classic Paris brasserie with a lunch dish per weekday. */
 export const GRANDE_BRASSERIE_MENU: DemoMenu = {
   id: 'grande-brasserie',
-  title: 'Grande brasserie, Paris',
+  title: 'Grande brasserie',
   description: 'Echte Karte: Klassiker, Fisch, Fleisch, Desserts',
   text: `ENTRÉES
 Os à moelle aux girolles 14,00

@@ -17,10 +17,10 @@ export function shortReason(rating: DishRating, item: Pick<MenuItem, 'generic' |
     case 'safe':
       return 'Vom Personal bestätigt';
     case 'likely_safe': {
-      // Lifted by feedback from similar users: the open ingredient still gets asked.
+      // Lifted by feedback from similar users: the open risk stays visible (the shared question covers it).
       const hidden = rating.liftedByGuests ? findings.find((f) => f.level === 'hidden' && f.ingredient) : undefined;
-      if (hidden?.ingredient) return `${hidden.ingredient.de} kurz nachfragen`;
-      return rating.liftedByGuests ? 'Kurz beim Personal nachfragen' : 'Keine typischen Risiken gefunden';
+      if (hidden?.ingredient) return `${hidden.ingredient.de}: ${allergenOf(hidden)} möglich`;
+      return rating.liftedByGuests ? 'Zutaten offen' : 'Keine typischen Risiken gefunden';
     }
     case 'unsafe': {
       if (rating.reason.startsWith('Du hast')) return 'Von dir als nicht sicher markiert';
@@ -28,7 +28,9 @@ export function shortReason(rating: DishRating, item: Pick<MenuItem, 'generic' |
       if (stated?.ingredient) {
         return stated.text.startsWith('Das Personal sagt')
           ? `Laut Personal: ${stated.ingredient.de} mit ${allergenOf(stated)}`
-          : `Enthält ${stated.ingredient.de} (${allergenOf(stated)})`;
+          : stated.ingredient.de === allergenOf(stated)
+            ? `Enthält ${stated.ingredient.de}`
+            : `Enthält ${stated.ingredient.de} (${allergenOf(stated)})`;
       }
       if (stated) return `Enthält ${allergenOf(stated)}`;
       const staffSays = findings.find((f) => f.source === 'staff' && f.level === 'contains');

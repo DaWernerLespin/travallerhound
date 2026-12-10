@@ -35,7 +35,9 @@ export type DishAnswer =
   | { kind: 'change'; noteId: string }
   | { kind: 'without'; componentId: string }
   | { kind: 'no' }
-  | { kind: 'unsure' };
+  | { kind: 'unsure' }
+  /** The traveller turned down the change the staff suggested ("Lieber nicht"). */
+  | { kind: 'declined' };
 
 export type Question = {
   id: string;

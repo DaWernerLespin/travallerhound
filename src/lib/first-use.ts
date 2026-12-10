@@ -36,3 +36,16 @@ export function useFirstUse(key: string): [boolean, () => void, () => void] {
   const showAgain = useCallback(() => setShow(true), []);
   return [show, dismiss, showAgain];
 }
+
+/** Shows every first-use hint again (e.g. for the next tester after "Neu starten"). */
+export function resetFirstUse() {
+  seenInMemory.clear();
+  try {
+    if (typeof localStorage === 'undefined') return;
+    Object.keys(localStorage)
+      .filter((key) => key.startsWith(PREFIX))
+      .forEach((key) => localStorage.removeItem(key));
+  } catch {
+    // Storage blocked: only the in-memory hints were reset.
+  }
+}

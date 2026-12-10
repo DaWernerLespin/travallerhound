@@ -5,7 +5,7 @@ import type { Finding, TravelerDecision } from '@/features/dish-rating/types';
 import { germanTitle } from '@/features/menu-input/german-label';
 import type { MenuItem } from '@/features/menu-input/types';
 import { baseRating, useMenuSession, useRatings } from '@/features/menu-session/session-context';
-import { findNote, withNotes } from '@/features/order/notes';
+import { findNote } from '@/features/order/notes';
 import { focusDish, orderOverview, type WishState } from '@/features/order/order-state';
 
 import { shortReason } from '@/features/dish-rating/short-reason';
@@ -40,10 +40,10 @@ export function hasStaffAnswer(messages: ChatMessage[]): boolean {
 let messageCounter = 0;
 /** Differs per module load, so ids stay unique when the counter restarts (e.g. hot reload while a chat is open). */
 const RUN = Date.now().toString(36);
-/** How long the virtual demo staff "types" before answering. */
-const VIRTUAL_STAFF_DELAY_MS = 900;
+/** Pause between two chat messages, so the traveller reads them one by one instead of a wall of text. */
+const MESSAGE_GAP_MS = 2000;
 const nextId = () => `m${RUN}-${++messageCounter}`;
-const wait = () => new Promise((resolve) => setTimeout(resolve, VIRTUAL_STAFF_DELAY_MS));
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * One chat for the whole restaurant visit, as a spoken conversation:
@@ -74,13 +74,38 @@ export function useVisitChat({ active = true }: { active?: boolean } = {}) {
   const changeId = overview.pending.find((id) => session.answers[id]?.kind === 'change') ?? null;
   const changeAnswer = changeId ? session.answers[changeId] : undefined;
 
-  const send = async (side: ChatMessage['side'], phrase: Phrase, extra: Partial<ChatMessage> = {}) => {
-    const [fr, de] = await Promise.all([translator.render(phrase, 'fr'), translator.render(phrase, 'de')]);
-    session.addMessage({ id: nextId(), side, fr, de, ...extra });
+  // Messages of the conversation go out one after another, MESSAGE_GAP_MS apart (the staff "types" meanwhile).
+  const queue = useRef({ tail: Promise.resolve(), lastAt: 0 });
+  // A message takes its place in the queue right away, even while its text is still being translated.
+  const post = (pending: ChatMessage | Promise<ChatMessage>) => {
+    const run = async () => {
+      const message = await pending;
+      const gap = queue.current.lastAt + MESSAGE_GAP_MS - Date.now();
+      if (gap > 0) {
+        if (message.side === 'staff') setStaffTyping(true);
+        await sleep(gap);
+      }
+      session.addMessage(message);
+      queue.current.lastAt = Date.now();
+      if (message.side === 'staff') setStaffTyping(false);
+    };
+    const done = queue.current.tail.then(run);
+    queue.current.tail = done.catch(() => undefined);
+    return done;
   };
+  const send = (side: ChatMessage['side'], phrase: Phrase, extra: Partial<ChatMessage> = {}) =>
+    post(
+      Promise.all([translator.render(phrase, 'fr'), translator.render(phrase, 'de')]).then(([fr, de]) => ({
+        id: nextId(),
+        side,
+        fr,
+        de,
+        ...extra,
+      })),
+    );
   /** Line for the traveller only (result card or status). */
   const note = (kind: 'safe' | 'unsafe' | 'info', de: string, itemId?: string) =>
-    session.addMessage({ id: nextId(), side: 'system', fr: '', de, itemId, kind });
+    post({ id: nextId(), side: 'system', fr: '', de, itemId, kind });
 
   const settle = (id: string, answer: DishAnswer) => {
     session.setAnswer(id, answer);
@@ -90,19 +115,14 @@ export function useVisitChat({ active = true }: { active?: boolean } = {}) {
   /** Demo: the virtual staff answers a round for all its dishes at once. */
   const personaRound = async (ids: string[]) => {
     if (!persona) return;
-    setStaffTyping(true);
-    await wait();
+    if (persona.checksKitchen) await send('staff', { id: 'kitchen_check' });
     const answers = ids.flatMap((id) => {
       const item = itemsById.get(id);
       return item ? [{ id, item, answer: personaDishAnswer(persona, item, findingsOf(id)) }] : [];
     });
-    const text = roundAnswer(
-      answers.map(({ item, answer, id }) => answerLine(item, answer, findingsOf(id))),
-      persona.checksKitchen,
-    );
+    const text = roundAnswer(answers.map(({ item, answer, id }) => answerLine(item, answer, findingsOf(id))));
     await send('staff', { id: 'staff_text', params: text });
     for (const { id, answer } of answers) settle(id, answer);
-    setStaffTyping(false);
   };
 
   /** Demo: asks for a replacement when the staff only ruled out a part of the dish. */
@@ -111,12 +131,9 @@ export function useVisitChat({ active = true }: { active?: boolean } = {}) {
     if (!persona || !item) return;
     const part = componentOf(findingsOf(id), componentId);
     await send('traveler', { id: 'ask_replacement', params: { componentDe: part.de, componentFr: part.fr } }, { itemId: id });
-    setStaffTyping(true);
-    await wait();
     const noteId = personaReplacement(persona, item, findingsOf(id));
     await send('staff', { id: 'staff_text', params: replacementLine(noteId) }, { itemId: id });
     settle(id, noteId ? { kind: 'change', noteId } : { kind: 'no' });
-    setStaffTyping(false);
   };
 
   // What was already said, kept outside of React state: a step may start from a render that doesn't show
@@ -168,7 +185,7 @@ export function useVisitChat({ active = true }: { active?: boolean } = {}) {
     if (overview.pending.length === 0 && said.current.rounds > 0 && !thanked) {
       said.current.thankedAfter = said.current.rounds;
       await send('traveler', { id: 'thanks' });
-      note('info', overview.confirmed.length > 0 ? 'Alle Gerichte geklärt. Weiter zur Bestellliste.' : 'Alle Gerichte geklärt.');
+      await note('info', 'Alle Gerichte geklärt.');
       return true;
     }
     return false;
@@ -197,7 +214,15 @@ export function useVisitChat({ active = true }: { active?: boolean } = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, idle, stepKey, stepped]);
 
-  // A result card once a dish is settled: on the Bestellliste or not orderable.
+  /** Short German reason for a dish's status; a declined change is said as such, not as "marked unsafe". */
+  const reasonOf = (id: string) => {
+    if (session.answers[id]?.kind === 'declined') return 'Nur mit Änderung sicher, die hast du abgelehnt';
+    const item = itemsById.get(id);
+    const rating = ratings[id];
+    return item && rating ? shortReason(rating, item) : 'Nicht sicher';
+  };
+
+  // A result card once a dish is settled: on the Übersicht or not orderable.
   const announced = useRef(new Map<string, WishState>());
   useEffect(() => {
     if (!active) return;
@@ -208,10 +233,9 @@ export function useVisitChat({ active = true }: { active?: boolean } = {}) {
       if (already || announced.current.get(id) === state) continue;
       announced.current.set(id, state);
       const item = itemsById.get(id);
-      const rating = ratings[id];
       if (!item) continue;
-      if (state === 'confirmed') note('safe', 'Auf der Bestellliste', id);
-      else note('unsafe', rating ? shortReason(rating, item) : 'Nicht sicher', id);
+      if (state === 'confirmed') void note('safe', 'Auf der Übersicht', id);
+      else void note('unsafe', reasonOf(id), id);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [overview.confirmed.join(), overview.dropped.join()]);
@@ -223,7 +247,10 @@ export function useVisitChat({ active = true }: { active?: boolean } = {}) {
       session.toggleNote(changeId, changeAnswer.noteId, true);
       settle(changeId, { kind: 'safe' });
     } else {
-      session.setAnswer(changeId, { kind: 'no' });
+      const item = itemsById.get(changeId);
+      // Tell the staff first (so the dish isn't brought anyway), then the result card follows.
+      if (item) void send('traveler', { id: 'drop_dish', params: { dishDe: germanTitle(item), dishFr: item.name } }, { itemId: changeId });
+      session.setAnswer(changeId, { kind: 'declined' });
       session.setDecision(changeId, 'unsafe');
     }
   };
@@ -257,15 +284,16 @@ export function useVisitChat({ active = true }: { active?: boolean } = {}) {
     session.setDecision(focusId, decision);
   };
 
-  /** Orders all dishes on the Bestellliste at once, with their notes (French for the staff). */
-  const orderAll = async () => {
-    const ids = overview.confirmed;
-    if (ids.length === 0) return;
-    const list = (language: 'de' | 'fr') =>
-      ids.map((id) => `\n• ${withNotes(orderName(itemsById.get(id), language), session.notes[id] ?? [], language)}`).join('');
-    await send('traveler', { id: 'order_list', params: { listDe: list('de'), listFr: list('fr') } });
-    session.markOrdered(ids);
-  };
+  /** The conversation is over (all dishes clarified, the traveller said thanks): ask whether they're done ordering. */
+  const lastRound = session.messages.map((m) => m.round === true).lastIndexOf(true);
+  const canFinish =
+    overview.pending.length === 0 &&
+    overview.confirmed.length > 0 &&
+    lastRound >= 0 &&
+    session.messages.slice(lastRound + 1).some((m) => m.kind === 'info');
+
+  /** "Fertig bestellt": the staff already knows the dishes from the conversation, so nothing more is sent. */
+  const finish = () => session.markOrdered(overview.confirmed);
 
   return {
     messages: session.messages,
@@ -281,11 +309,7 @@ export function useVisitChat({ active = true }: { active?: boolean } = {}) {
         : null,
     confirmChange,
     /** Short German reason for a dish's status (e.g. why it can't be ordered). */
-    reasonOf: (id: string) => {
-      const item = itemsById.get(id);
-      const rating = ratings[id];
-      return item && rating ? shortReason(rating, item) : '';
-    },
+    reasonOf,
     /** Real staff: the phone is with the staff to type their answer. */
     staffMode: freeOpen,
     /** Demo: the staff is virtual and answers automatically. */
@@ -297,6 +321,7 @@ export function useVisitChat({ active = true }: { active?: boolean } = {}) {
     replyFree,
     canDecide,
     decide,
-    orderAll,
+    canFinish,
+    finish,
   };
 }

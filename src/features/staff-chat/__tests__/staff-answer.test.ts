@@ -32,24 +32,29 @@ describe('answer for a whole dish', () => {
     expect(isFinalAnswer(undefined)).toBe(false);
   });
 
-  it('indifferent staff never says yes', () => {
+  it('indifferent staff says yes only to dishes without hidden risks or flour-free desserts', () => {
     const menu = DEMO_MENUS.find((m) => m.id === 'brasserie');
     const persona = RESTAURANT_STAFF.brasserie;
     if (!menu || !persona) throw new Error('demo data missing');
-    for (const item of parseMenuText(menu.text, dishKnowledge)) {
+    const answers = parseMenuText(menu.text, dishKnowledge).map((item) => {
       const findings = rateDish(buildRatingInput(item, dishKnowledge)).findings;
-      expect(personaDishAnswer(persona, item, findings).kind).not.toBe('safe');
-    }
+      return [item.name, personaDishAnswer(persona, item, findings).kind];
+    });
+    expect(Object.fromEntries(answers)['Steak frites maison']).toBe('unsure');
+    expect(Object.fromEntries(answers)['Crème brûlée']).toBe('safe');
+  });
+
+  it('a declined change is final', () => {
+    expect(isFinalAnswer({ kind: 'declined' })).toBe(true);
   });
 });
 
 describe('what the staff says', () => {
-  it('answers dish first, one line per dish, after checking with the kitchen', () => {
+  it('answers dish first, one line per dish', () => {
     const { item, findings } = findingsOf('Steak frites');
     const line = answerLine(item, { kind: 'no' }, findings);
     expect(line.fr).toBe(`${item.name} : non, malheureusement pas.`);
-    expect(roundAnswer([line], true).de.startsWith('Ich frage kurz in der Küche nach')).toBe(true);
-    expect(roundAnswer([line], false).de).toBe(line.de);
+    expect(roundAnswer([line, line]).de).toBe(`${line.de}\n${line.de}`);
   });
 
   it('lists dishes naturally', () => {

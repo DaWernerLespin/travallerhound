@@ -4,6 +4,8 @@ import { normalizeFrench } from '@/lib/text';
 import type { MenuItem, MenuTag } from './types';
 
 const PRICE = /\d{1,3}[.,]\d{2}\s*€?/g;
+/** A whole-euro price at the end of a line ("Steak frites 18" or "18 €"), used when there is no price with cents. */
+const WHOLE_PRICE = /\s(\d{1,3})\s*€?\s*$/;
 const HAS_PRICE = /\d{1,3}[.,]\d{2}/;
 const PORTION = /\b\d+\s*(pcs|pieces|pièces|pce|p)\b\.?/gi;
 const VEGETARIAN = /\(v\)|🌿|🌱/gi;
@@ -33,7 +35,8 @@ export function parseMenuText(text: string, knowledge: DishKnowledge): MenuItem[
       continue;
     }
 
-    const prices = line.match(PRICE) ?? [];
+    const whole = line.match(PRICE) ? null : line.match(WHOLE_PRICE);
+    const prices = whole ? [`${whole[1]},00`] : (line.match(PRICE) ?? []);
     const previous = items[items.length - 1];
     if (prices.length === 0 && previous && previous.listedItems.length === 0 && looksLikeIngredientList(line, knowledge)) {
       addListedItems(previous, splitItems(line), knowledge);
@@ -41,7 +44,7 @@ export function parseMenuText(text: string, knowledge: DishKnowledge): MenuItem[
     }
     if (prices.length === 0 && isEnglish(line)) continue;
 
-    items.push(createItem(line, prices[0], section, items.length, knowledge));
+    items.push(createItem(whole ? line.slice(0, whole.index) : line, prices[0], section, items.length, knowledge));
   }
   return items;
 }
@@ -63,7 +66,7 @@ function createItem(
     id: `${index}-${normalizeFrench(name).replace(/ /g, '-')}`,
     name,
     section,
-    price: price?.trim(),
+    price: price?.replace('€', '').trim(),
     tags,
     match: generic ? null : knowledge.matchDish(name),
     generic,
