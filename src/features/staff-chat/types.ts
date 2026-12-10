@@ -21,22 +21,26 @@ export interface TextTranslator {
   translate(text: string, from: Language, to: Language): Promise<string>;
 }
 
-export type QuestionTopic = 'allergens' | 'cross' | 'ingredient' | 'kitchen';
+export type QuestionTopic = 'allergens' | 'cross' | 'ingredient';
 
-/** General questions about the whole kitchen, asked once per visit (not per dish). */
-export type KitchenTopic = 'peanut' | 'lupin' | 'cross';
-
-/** The staff's answers to the general kitchen questions. */
-export type KitchenVerdict = Record<KitchenTopic, StaffAnswer>;
-
-export const EMPTY_KITCHEN: KitchenVerdict = { peanut: 'unasked', lupin: 'unasked', cross: 'unasked' };
+/**
+ * The staff's answer for one dish to the shared question ("can you prepare these entirely without peanuts and lupin?").
+ * - safe: yes
+ * - change: yes, with a change the staff names (note, e.g. salad instead of fries); the traveller confirms it
+ * - without: yes, but not with one component (e.g. the fries) and no replacement named yet; the app asks for one
+ * - no / unsure: final, the dish drops out
+ */
+export type DishAnswer =
+  | { kind: 'safe' }
+  | { kind: 'change'; noteId: string }
+  | { kind: 'without'; componentId: string }
+  | { kind: 'no' }
+  | { kind: 'unsure' };
 
 export type Question = {
   id: string;
   topic: QuestionTopic;
   ingredientId?: string;
-  /** Only for topic `kitchen`. */
-  kitchen?: KitchenTopic;
   /** Short German label for the question button. */
   label: string;
   phrase: Phrase;
@@ -45,8 +49,6 @@ export type Question = {
 /** Effect of a staff answer on the verdict. `ingredient` applies to the question's ingredient. */
 export type ReplyEffect = Partial<Pick<StaffVerdict, 'peanut' | 'lupin' | 'crossContamination'>> & {
   ingredient?: StaffAnswer;
-  /** Answer to a general kitchen question (applies to the question's kitchen topic, for every dish). */
-  kitchen?: StaffAnswer;
 };
 
 export type StaffReply = {
@@ -76,8 +78,10 @@ export type ChatMessage = {
   de: string;
   /** Dish the message is about (none for the intro or the order). */
   itemId?: string;
-  /** intro = allergy explanation (shown collapsed); safe/unsafe = result card for the dish. */
-  kind?: 'intro' | 'safe' | 'unsafe';
+  /** intro = allergy explanation; safe/unsafe = result card for the dish; info = short status line (e.g. all dishes clarified). */
+  kind?: 'intro' | 'safe' | 'unsafe' | 'info';
+  /** The shared question for a round of dishes (staff answers for all of them at once). */
+  round?: boolean;
   /** Typed as free text and machine-translated (DeepL). */
   free?: boolean;
 };

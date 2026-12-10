@@ -2,13 +2,13 @@ import type { Finding } from '@/features/dish-rating/types';
 import type { MenuItem } from '@/features/menu-input/types';
 import { normalizeFrench } from '@/lib/text';
 
-import type { KitchenTopic, Question } from './types';
+import type { Question } from './types';
 
 /**
  * Demo only: how the staff of each demo restaurant answers (prepared in advance, as agreed with Jana).
  * Each restaurant has its own attitude, so all paths of the app show up in a test.
- * In the demo the staff is virtual: it answers by itself as prepared here. The real product hands the phone
- * to the staff instead (quick replies in the chat), so real staff can give their own input.
+ * In the demo the staff is virtual: it answers by itself as prepared here. Real staff answer in their own words
+ * (for now typed and translated, later spoken); then the traveller decides per dish.
  */
 export type ScriptedAnswer = { replyId: string; noteId?: string };
 
@@ -17,8 +17,14 @@ export type StaffContext = { question: Question; item: MenuItem; findings: Findi
 export type StaffPersona = {
   /** Short German description, shown in the demo hint. */
   label: string;
-  /** Reply ids to the general kitchen questions (asked once per visit). Only "kitchen-no" answers dish questions too. */
-  kitchen: Record<KitchenTopic, 'kitchen-no' | 'kitchen-yes' | 'unknown'>;
+  /** Says "I'll ask in the kitchen" before answering (helpful staff); the indifferent staff doesn't. */
+  checksKitchen: boolean;
+  /**
+   * Changes the staff doesn't offer by itself: it only says which part can't be used (e.g. the fries),
+   * and names the replacement when the traveller asks for one.
+   */
+  withholdsReplacement?: string[];
+  /** Answer to one of the dish's detail questions; used to derive the answer for the whole dish (staff-answer.ts). */
   answer: (context: StaffContext) => ScriptedAnswer;
 };
 
@@ -56,15 +62,13 @@ const byTopic = (
   context: StaffContext,
   answers: { allergens: () => ScriptedAnswer; cross: () => ScriptedAnswer; ingredient: () => ScriptedAnswer },
 ) => {
-  const { topic } = context.question;
-  // Kitchen questions are answered from `persona.kitchen`, never through `answer`.
-  return topic === 'kitchen' ? { replyId: 'unknown' } : answers[topic]();
+  return answers[context.question.topic]();
 };
 
 /** Doesn't care: can't or won't guarantee anything, so nothing can be ordered. */
 const INDIFFERENT: StaffPersona = {
   label: 'gleichgültig, kann nichts garantieren',
-  kitchen: { peanut: 'unknown', lupin: 'unknown', cross: 'unknown' },
+  checksKitchen: false,
   answer: (context) =>
     byTopic(context, {
       allergens: () => ({ replyId: riskCategories(context.findings).size > 0 ? 'unknown' : 'none' }),
@@ -76,7 +80,8 @@ const INDIFFERENT: StaffPersona = {
 /** Very helpful: knows the risks and offers a change wherever needed. */
 const VERY_HELPFUL: StaffPersona = {
   label: 'sehr hilfsbereit, kennt die Risiken, bietet Änderungen an',
-  kitchen: { peanut: 'kitchen-yes', lupin: 'kitchen-no', cross: 'kitchen-no' },
+  checksKitchen: true,
+  withholdsReplacement: ['salade-frites'],
   answer: (context) => {
     const categories = riskCategories(context.findings);
     return byTopic(context, {
@@ -96,7 +101,7 @@ const VERY_HELPFUL: StaffPersona = {
 /** Helpful, but the pastry and the ice cream are made next to nuts: desserts can be cross-contaminated. */
 const HELPFUL_CROSS: StaffPersona = {
   label: 'hilfsbereit, aber Desserts und Gebäck mit Kreuzkontamination',
-  kitchen: { peanut: 'kitchen-no', lupin: 'kitchen-no', cross: 'kitchen-yes' },
+  checksKitchen: true,
   answer: (context) => {
     const categories = riskCategories(context.findings);
     const risky = isSweetOrSnack(context.item) || categories.has('nut') || categories.has('flour');
@@ -111,7 +116,7 @@ const HELPFUL_CROSS: StaffPersona = {
 /** Ready-made products from packages: sweets and snacks "may contain traces of peanuts". */
 const PACKAGED: StaffPersona = {
   label: 'Fertigprodukte: Süßes und Snacks mit Spurenhinweis',
-  kitchen: { peanut: 'kitchen-yes', lupin: 'unknown', cross: 'kitchen-yes' },
+  checksKitchen: true,
   answer: (context) => {
     const sweet = isSweetOrSnack(context.item);
     return byTopic(context, {
@@ -125,7 +130,7 @@ const PACKAGED: StaffPersona = {
 /** Nut kitchen: oriental pastry with peanuts, nuts everywhere; only fruit is clean. */
 const NUT_KITCHEN: StaffPersona = {
   label: 'Nussküche: Gebäck mit Erdnüssen, nur Obst ohne Kontakt',
-  kitchen: { peanut: 'kitchen-yes', lupin: 'unknown', cross: 'kitchen-yes' },
+  checksKitchen: true,
   answer: (context) => {
     const categories = riskCategories(context.findings);
     const pastry = context.findings.some((f) => f.ingredient?.id === 'patisserie');
@@ -140,7 +145,8 @@ const NUT_KITCHEN: StaffPersona = {
 /** Helpful, but the fryer uses peanut oil: fries can be swapped for salad, other fried food is out. */
 const PEANUT_FRYER: StaffPersona = {
   label: 'hilfsbereit, Fritteuse mit Erdnussöl: Pommes werden ersetzt',
-  kitchen: { peanut: 'kitchen-yes', lupin: 'kitchen-no', cross: 'kitchen-yes' },
+  checksKitchen: true,
+  withholdsReplacement: ['salade-frites'],
   answer: (context) => {
     const categories = riskCategories(context.findings);
     return byTopic(context, {

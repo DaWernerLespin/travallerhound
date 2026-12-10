@@ -8,7 +8,7 @@ import { sessionReducer } from '@/features/menu-session/session-context';
 import { applyReply, buildQuestions, QuickReplySource } from '@/features/staff-chat/conversation';
 import { PhraseTableTranslator } from '@/features/staff-chat/phrases';
 import type { ChatMessage } from '@/features/staff-chat/types';
-import { hadFreeAnswer, orderName } from '@/features/staff-chat/use-visit-chat';
+import { hasStaffAnswer, orderName } from '@/features/staff-chat/use-visit-chat';
 
 import { addCustomNote, findNote, isCustomNote, ORDER_NOTES, withNotes } from '../notes';
 import { focusDish, orderOverview, wishState } from '../order-state';
@@ -93,7 +93,7 @@ describe('visit session', () => {
       focusId: null,
       notes: {},
       ordered: {},
-      introduced: false, kitchen: { peanut: 'unasked', lupin: 'unasked', cross: 'unasked' },
+      introduced: false, asked: [], answers: {},
     },
     { type: 'loadMenu', items: [], sourceLabel: 'Demo', menuId: null, now: 0 },
   );
@@ -138,19 +138,16 @@ describe('own order notes', () => {
 });
 
 describe('free-text answers', () => {
-  const msg = (side: ChatMessage['side'], itemId: string, free = false): ChatMessage => ({ id: `${side}${itemId}${free}`, side, fr: '', de: '', itemId, free });
+  const round = (): ChatMessage => ({ id: 'r', side: 'traveler', fr: '', de: '', round: true });
+  const staff = (free: boolean, id = 's'): ChatMessage => ({ id, side: 'staff', fr: '', de: '', free });
 
-  it('let the traveller decide after a typed staff answer', () => {
-    expect(hadFreeAnswer([msg('staff', 'a', true)], 'a')).toBe(true);
+  it('let the traveller decide once the staff answered the question in their own words', () => {
+    expect(hasStaffAnswer([round(), staff(true)])).toBe(true);
   });
 
-  it('let the traveller decide after a tapped answer to a free-text question', () => {
-    expect(hadFreeAnswer([msg('traveler', 'a', true), msg('staff', 'a')], 'a')).toBe(true);
-  });
-
-  it('do not count quick answers to quick questions or other dishes', () => {
-    expect(hadFreeAnswer([msg('traveler', 'a'), msg('staff', 'a')], 'a')).toBe(false);
-    expect(hadFreeAnswer([msg('traveler', 'b', true), msg('staff', 'b')], 'a')).toBe(false);
+  it('wait while the latest question has no typed answer yet', () => {
+    expect(hasStaffAnswer([round()])).toBe(false);
+    expect(hasStaffAnswer([round(), staff(true, 'a'), round(), staff(false)])).toBe(false);
   });
 });
 

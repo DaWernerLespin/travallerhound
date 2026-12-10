@@ -24,7 +24,7 @@ describe('short reason on the dish card', () => {
 
   it('says why the staff ruled a dish out', () => {
     expect(reasonOf('Steak frites', { ...EMPTY_VERDICT, crossContamination: 'present' })).toBe(
-      'Laut Personal Kontakt mit Erdnuss oder Lupine möglich',
+      'Laut Personal nicht ohne Erdnuss und Lupine möglich',
     );
     expect(reasonOf('Steak frites', { ...EMPTY_VERDICT, peanut: 'unknown' })).toBe('Personal kann es nicht garantieren');
   });
