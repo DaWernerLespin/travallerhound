@@ -65,35 +65,65 @@ const byTopic = (
   return answers[context.question.topic]();
 };
 
-/** Doesn't care: can't or won't guarantee anything, so nothing can be ordered. */
+/**
+ * Doesn't care much: confirms only what it knows for sure (dishes without hidden risks, homemade desserts
+ * without flour), says "je ne sais pas" to everything else.
+ */
 const INDIFFERENT: StaffPersona = {
-  label: 'gleichgültig, kann nichts garantieren',
+  label: 'gleichgültig, bestätigt nur Einfaches',
   checksKitchen: false,
-  answer: (context) =>
-    byTopic(context, {
-      allergens: () => ({ replyId: riskCategories(context.findings).size > 0 ? 'unknown' : 'none' }),
-      cross: () => ({ replyId: 'unknown' }),
-      ingredient: () => ({ replyId: 'unknown' }),
-    }),
+  answer: (context) => {
+    const categories = riskCategories(context.findings);
+    const knows = categories.size === 0 || (isSweetOrSnack(context.item) && !categories.has('flour'));
+    return byTopic(context, {
+      allergens: () => ({ replyId: knows ? 'none' : 'unknown' }),
+      cross: () => ({ replyId: knows ? 'cross-none' : 'unknown' }),
+      ingredient: () => ({ replyId: knows ? 'ingredient-no' : 'unknown' }),
+    });
+  },
 };
 
-/** Very helpful: knows the risks and offers a change wherever needed. */
+/** Parts that are the dish itself (pastry, gratin crust, charcuterie): can't be left out, so the dish is out. */
+const CORE_FLOUR = new Set(['charcuterie', 'pate-feuilletee', 'chapelure']);
+/** Bread on the side can simply be left out. */
+const BREAD_NOTE: Record<string, string> = { pain: 'sans-pain', toast: 'sans-pain', croutons: 'sans-croutons' };
+
+/** The changes a dish needs to be safe in the very helpful kitchen, or null if it can't be made safe. */
+function helpfulChanges(findings: Finding[]): string[] | null {
+  const ids = new Set(findings.filter((f) => f.level === 'hidden').map((f) => f.ingredient?.id ?? ''));
+  if ([...ids].some((id) => CORE_FLOUR.has(id))) return null;
+  const changes = new Set<string>();
+  for (const id of ids) if (BREAD_NOTE[id]) changes.add(BREAD_NOTE[id]);
+  if (ids.has('noix')) changes.add('sans-fruits-coque');
+  const categories = riskCategories(findings);
+  if (categories.has('fries')) changes.add('salade-frites');
+  else if (categories.has('fried')) changes.add('huile-propre');
+  // Two changes at once would leave a different dish (e.g. chèvre chaud without toast and nuts): not offered.
+  return changes.size > 1 ? null : [...changes];
+}
+
+/**
+ * Very helpful and realistic: oil and dressings are made in house (no peanut oil), bread can be left out,
+ * nuts too. Bought-in charcuterie, pastry and gratin crusts can't be guaranteed: "non".
+ */
 const VERY_HELPFUL: StaffPersona = {
-  label: 'sehr hilfsbereit, kennt die Risiken, bietet Änderungen an',
+  label: 'sehr hilfsbereit, lässt Brot oder Nüsse weg, Wurstwaren und Teig nicht möglich',
   checksKitchen: true,
   withholdsReplacement: ['salade-frites'],
   answer: (context) => {
-    const categories = riskCategories(context.findings);
+    const changes = helpfulChanges(context.findings);
+    const change = changes?.[0];
+    const asked = context.question.ingredientId;
+    const askedNeedsChange = asked !== undefined && (BREAD_NOTE[asked] === change || (asked === 'noix' && change === 'sans-fruits-coque'));
     return byTopic(context, {
-      allergens: () =>
-        categories.has('fries') || categories.has('fried')
-          ? { replyId: 'with-change', noteId: categories.has('fries') ? 'salade-frites' : 'huile-propre' }
-          : categories.has('nut')
-            ? { replyId: 'with-change', noteId: 'sans-fruits-coque' }
-            : { replyId: 'none' },
-      cross: () => ({ replyId: 'cross-none' }),
+      allergens: () => (changes === null ? { replyId: 'unknown' } : change ? { replyId: 'with-change', noteId: change } : { replyId: 'none' }),
+      cross: () => ({ replyId: changes === null ? 'cross-possible' : 'cross-none' }),
       ingredient: () =>
-        categories.has('fries') ? { replyId: 'with-change', noteId: 'salade-frites' } : { replyId: 'ingredient-no' },
+        changes === null
+          ? { replyId: 'unknown' }
+          : askedNeedsChange || (change === 'salade-frites' && asked !== undefined)
+            ? { replyId: 'with-change', noteId: change }
+            : { replyId: 'ingredient-no' },
     });
   },
 };

@@ -39,9 +39,13 @@ export function groupFindings(findings: Finding[]): RiskGroup[] {
     const key = keyOf(finding);
     const group = groups.get(key) ?? { key, title: TITLE[key], level: finding.level, items: [], notes: [] };
     if (SEVERITY[finding.level] > SEVERITY[group.level]) group.level = finding.level;
-    if (finding.ingredient && !group.items.includes(finding.ingredient.de)) group.items.push(finding.ingredient.de);
+    // The allergen itself ("Erdnuss" under "Erdnuss") isn't repeated as an ingredient.
+    const name = finding.ingredient?.de;
+    if (name && name !== group.title && !group.items.includes(name)) group.items.push(name);
     const note = finding.ingredient && !finding.text.startsWith('Das Personal') ? finding.ingredient.note : finding.text;
-    if (note && !group.notes.includes(note)) group.notes.push(note);
+    // Lupin notes all say the same (flour may contain lupin flour): one is enough per dish.
+    const repeatsLupin = key === 'lupin' && group.notes.some((n) => n.includes('Lupinenmehl')) && note?.includes('Lupinenmehl');
+    if (note && !repeatsLupin && !group.notes.includes(note)) group.notes.push(note);
     groups.set(key, group);
   }
   return ORDER.flatMap((key) => (groups.has(key) ? [groups.get(key)!] : []));

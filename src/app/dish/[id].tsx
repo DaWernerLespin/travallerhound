@@ -23,8 +23,8 @@ import { useMenuSession, useRatings } from '@/features/menu-session/session-cont
 /** What the risk box is called, depending on where the dish stands. */
 const GROUPS_TITLE: Record<DishStatus, string> = {
   unsafe: 'Darum nicht geeignet',
-  undefined: 'Darauf fragt Bruno nach',
-  likely_safe: 'Darauf fragt Bruno nach',
+  undefined: 'Darauf achtet Bruno',
+  likely_safe: 'Darauf achtet Bruno',
   safe: 'Vom Personal geklärt',
 };
 

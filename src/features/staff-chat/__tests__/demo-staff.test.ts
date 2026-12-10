@@ -24,11 +24,10 @@ describe('demo restaurant staff', () => {
     for (const menu of DEMO_MENUS) expect(RESTAURANT_STAFF[menu.id]).toBeDefined();
   });
 
-  // Same results as with the old question-by-question conversation: the shared question must not change any outcome.
   it.each([
-    ['brasserie', 0],
-    ['chouchou', 22],
-    ['bistro-saison', 11],
+    ['brasserie', 5],
+    ['chouchou', 16],
+    ['bistro-saison', 12],
     ['tgv-bistro', 8],
     ['desserts-marocains', 7],
     ['grande-brasserie', 52],
@@ -36,13 +35,20 @@ describe('demo restaurant staff', () => {
     expect(count(simulate(menuId), 'confirmed')).toBe(orderable);
   });
 
-  it('Brasserie (indifferent): nothing can be ordered', () => {
-    expect(count(simulate('brasserie'), 'confirmed')).toBe(0);
+  it('Brasserie (indifferent): only simple dishes and homemade desserts without flour', () => {
+    const result = simulate('brasserie');
+    expect(result['Moules marinières']).toBe('confirmed');
+    expect(result['Mousse au chocolat']).toBe('confirmed');
+    expect(result['Steak frites maison']).toBe('dropped');
+    expect(result['Crêpe sans gluten au sucre']).toBe('dropped');
   });
 
-  it('Chouchou (very helpful): every dish without a stated allergen can be ordered', () => {
+  it('Chouchou (very helpful): bread or nuts left out, charcuterie and pastry not possible', () => {
     const result = simulate('chouchou');
-    expect(count(result, 'dropped')).toBe(0);
+    expect(result['Les escargots coquilles']).toBe('confirmed');
+    expect(result['Salade Cesar']).toBe('confirmed');
+    expect(result['Assiette de charcuterie']).toBe('dropped');
+    expect(result['Croustillant de chèvre noix et basilic, salade verte']).toBe('dropped');
   });
 
   it('Bistro de saison (cross-contamination in desserts): mains yes, desserts no', () => {

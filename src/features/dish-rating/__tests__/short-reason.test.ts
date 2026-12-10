@@ -15,7 +15,7 @@ const reasonOf = (name: string, verdict = EMPTY_VERDICT) => {
 
 describe('short reason on the dish card', () => {
   it('names the stated allergen', () => {
-    expect(reasonOf('Poulet aux cacahuètes')).toMatch(/^Enthält/);
+    expect(reasonOf('Poulet aux cacahuètes')).toBe('Enthält Erdnuss');
   });
 
   it('names the hidden ingredient for unclear dishes', () => {

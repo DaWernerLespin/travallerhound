@@ -32,14 +32,20 @@ describe('answer for a whole dish', () => {
     expect(isFinalAnswer(undefined)).toBe(false);
   });
 
-  it('indifferent staff never says yes', () => {
+  it('indifferent staff says yes only to dishes without hidden risks or flour-free desserts', () => {
     const menu = DEMO_MENUS.find((m) => m.id === 'brasserie');
     const persona = RESTAURANT_STAFF.brasserie;
     if (!menu || !persona) throw new Error('demo data missing');
-    for (const item of parseMenuText(menu.text, dishKnowledge)) {
+    const answers = parseMenuText(menu.text, dishKnowledge).map((item) => {
       const findings = rateDish(buildRatingInput(item, dishKnowledge)).findings;
-      expect(personaDishAnswer(persona, item, findings).kind).not.toBe('safe');
-    }
+      return [item.name, personaDishAnswer(persona, item, findings).kind];
+    });
+    expect(Object.fromEntries(answers)['Steak frites maison']).toBe('unsure');
+    expect(Object.fromEntries(answers)['Crème brûlée']).toBe('safe');
+  });
+
+  it('a declined change is final', () => {
+    expect(isFinalAnswer({ kind: 'declined' })).toBe(true);
   });
 });
 

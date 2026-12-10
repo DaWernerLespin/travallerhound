@@ -159,7 +159,7 @@ export function applyDishAnswer(findings: Finding[], answer: DishAnswer): StaffV
 
 /** True once the staff's answer leaves nothing to ask or confirm. */
 export function isFinalAnswer(answer: DishAnswer | undefined): boolean {
-  return answer !== undefined && (answer.kind === 'safe' || answer.kind === 'no' || answer.kind === 'unsure');
+  return answer !== undefined && ['safe', 'no', 'unsure', 'declined'].includes(answer.kind);
 }
 
 export function applyReply(verdict: StaffVerdict, question: Question, reply: StaffReply): StaffVerdict {

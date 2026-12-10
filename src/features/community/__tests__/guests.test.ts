@@ -1,9 +1,14 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { dishKnowledge } from '@/features/dish-db';
+import { buildRatingInput } from '@/features/dish-rating/build-input';
+import { rateDish } from '@/features/dish-rating/rate-dish';
 import type { DishRating } from '@/features/dish-rating/types';
 import { DEMO_MENUS } from '@/features/menu-input/demo-menus';
 import { parseMenuText } from '@/features/menu-input/parse-menu';
+import { RESTAURANT_STAFF } from '@/features/staff-chat/demo-staff';
+import { simulateDish } from '@/features/staff-chat/simulate';
+import { personaDishAnswer } from '@/features/staff-chat/staff-answer';
 
 import { guestsWhoAte, withGuestFeedback } from '../guests';
 
@@ -23,9 +28,36 @@ describe('feedback from other allergic guests (demo data)', () => {
     expect(guestsWhoAte('bistro-saison', risotto)).toBe(guestsWhoAte('bistro-saison', risotto));
   });
 
-  it('never for the indifferent brasserie or typed menus', () => {
-    for (const item of itemsOf('brasserie')) expect(guestsWhoAte('brasserie', item)).toBeNull();
+  it('never for typed menus', () => {
     expect(guestsWhoAte(null, itemsOf('brasserie')[0])).toBeNull();
+  });
+
+  // Feedback must never contradict the conversation: only dishes the staff confirms as they are, without a change.
+  it.each(['brasserie', 'chouchou', 'bistro-saison', 'tgv-bistro', 'desserts-marocains', 'grande-brasserie'])(
+    '%s: feedback only on dishes the staff confirms without a change',
+    (menuId) => {
+      const persona = RESTAURANT_STAFF[menuId];
+      for (const item of itemsOf(menuId)) {
+        if (guestsWhoAte(menuId, item) === null) continue;
+        const findings = rateDish(buildRatingInput(item, dishKnowledge)).findings;
+        expect(personaDishAnswer(persona, item, findings).kind).toBe('safe');
+      }
+    },
+  );
+
+  // Each shown restaurant has every case, so the list doesn't give away what the staff will say.
+  it.each(['brasserie', 'chouchou', 'bistro-saison'])('%s: all kinds of dishes', (menuId) => {
+    const persona = RESTAURANT_STAFF[menuId];
+    const kinds = new Set<string>();
+    for (const item of itemsOf(menuId)) {
+      const rating = rateDish(buildRatingInput(item, dishKnowledge));
+      const guests = guestsWhoAte(menuId, item);
+      if (rating.status === 'undefined' && guests) kinds.add('gute chance by feedback');
+      else if (rating.status === 'likely_safe' && !guests) kinds.add('gute chance without feedback');
+      else if (rating.status === 'undefined') kinds.add('geringe chance');
+      if (simulateDish(item, persona) !== 'confirmed') kinds.add('not orderable');
+    }
+    expect([...kinds].sort()).toEqual(['geringe chance', 'gute chance by feedback', 'gute chance without feedback', 'not orderable']);
   });
 });
 

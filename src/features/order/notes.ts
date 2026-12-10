@@ -11,6 +11,7 @@ export const ORDER_NOTES: OrderNote[] = [
   { id: 'sauce-a-part', de: 'Sauce separat', fr: 'sauce à part' },
   { id: 'sans-vinaigrette', de: 'ohne Dressing', fr: 'sans vinaigrette' },
   { id: 'sans-pain', de: 'ohne Brot', fr: 'sans pain' },
+  { id: 'sans-croutons', de: 'ohne Croûtons', fr: 'sans croûtons' },
   { id: 'sans-accompagnement', de: 'ohne Beilage', fr: 'sans accompagnement' },
   { id: 'sans-fruits-coque', de: 'ohne Nüsse', fr: 'sans fruits à coque' },
   { id: 'sans-panure', de: 'ohne Panade oder Teigkruste', fr: 'sans panure ni pâte' },

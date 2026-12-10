@@ -39,7 +39,7 @@ const PHRASES: Record<string, Template> = {
   },
   ask_replacement: {
     de: (p) => `Gibt es für ${p.componentDe} einen Ersatz?`,
-    fr: (p) => `Y a-t-il une alternative pour ${p.componentFr} ?`,
+    fr: (p) => `Y a-t-il une alternative pour ${p.componentFr.endsWith('s') ? 'les ' : ''}${p.componentFr} ?`,
   },
   /** The staff's answer for all dishes of a round, composed per dish in code (see staff-answer.ts). */
   staff_text: {

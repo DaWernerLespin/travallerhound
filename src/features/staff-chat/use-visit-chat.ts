@@ -214,6 +214,14 @@ export function useVisitChat({ active = true }: { active?: boolean } = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, idle, stepKey, stepped]);
 
+  /** Short German reason for a dish's status; a declined change is said as such, not as "marked unsafe". */
+  const reasonOf = (id: string) => {
+    if (session.answers[id]?.kind === 'declined') return 'Nur mit Änderung sicher, die hast du abgelehnt';
+    const item = itemsById.get(id);
+    const rating = ratings[id];
+    return item && rating ? shortReason(rating, item) : 'Nicht sicher';
+  };
+
   // A result card once a dish is settled: on the Übersicht or not orderable.
   const announced = useRef(new Map<string, WishState>());
   useEffect(() => {
@@ -225,10 +233,9 @@ export function useVisitChat({ active = true }: { active?: boolean } = {}) {
       if (already || announced.current.get(id) === state) continue;
       announced.current.set(id, state);
       const item = itemsById.get(id);
-      const rating = ratings[id];
       if (!item) continue;
       if (state === 'confirmed') void note('safe', 'Auf der Übersicht', id);
-      else void note('unsafe', rating ? shortReason(rating, item) : 'Nicht sicher', id);
+      else void note('unsafe', reasonOf(id), id);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [overview.confirmed.join(), overview.dropped.join()]);
@@ -243,7 +250,7 @@ export function useVisitChat({ active = true }: { active?: boolean } = {}) {
       const item = itemsById.get(changeId);
       // Tell the staff first (so the dish isn't brought anyway), then the result card follows.
       if (item) void send('traveler', { id: 'drop_dish', params: { dishDe: germanTitle(item), dishFr: item.name } }, { itemId: changeId });
-      session.setAnswer(changeId, { kind: 'no' });
+      session.setAnswer(changeId, { kind: 'declined' });
       session.setDecision(changeId, 'unsafe');
     }
   };
@@ -302,11 +309,7 @@ export function useVisitChat({ active = true }: { active?: boolean } = {}) {
         : null,
     confirmChange,
     /** Short German reason for a dish's status (e.g. why it can't be ordered). */
-    reasonOf: (id: string) => {
-      const item = itemsById.get(id);
-      const rating = ratings[id];
-      return item && rating ? shortReason(rating, item) : '';
-    },
+    reasonOf,
     /** Real staff: the phone is with the staff to type their answer. */
     staffMode: freeOpen,
     /** Demo: the staff is virtual and answers automatically. */

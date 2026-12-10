@@ -22,7 +22,7 @@ const STEPS: { icon: IconName; title: string; text: string }[] = [
   {
     icon: 'check',
     title: 'Du bestellst ganz entspannt',
-    text: 'Bestellen kannst du nur, was das Personal bestätigt hat. Deine Bestellung steht auf Französisch bereit.',
+    text: 'Bestellen kannst du nur, was das Personal bestätigt hat. Das geht direkt im Gespräch, Bruno übersetzt für dich.',
   },
 ];
 

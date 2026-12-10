@@ -70,6 +70,7 @@ export function answerLine(item: MenuItem, answer: DishAnswer, findings: Finding
       return { de: `${de}: ja, aber nur ohne ${part.de}.`, fr: `${fr} : oui, mais seulement sans ${part.fr}.` };
     }
     case 'no':
+    case 'declined':
       return { de: `${de}: nein, leider nicht.`, fr: `${fr} : non, malheureusement pas.` };
     case 'unsure':
       return { de: `${de}: das weiß ich nicht.`, fr: `${fr} : je ne sais pas.` };

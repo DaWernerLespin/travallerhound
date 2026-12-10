@@ -14,7 +14,7 @@ export type DemoMenu = {
 
 export const CHOUCHOU_MENU: DemoMenu = {
   id: 'chouchou',
-  title: 'Chouchou Restaurant & Bar, Paris',
+  title: 'Chouchou Restaurant & Bar',
   description: 'Echte Speisekarte (Vorspeisen & Salate)',
   fileSize: 898423,
   text: `ENTRÉES
@@ -212,7 +212,7 @@ Coupe Marrakech: chocolat noir, menthe 9,50`,
 /** Classic Paris brasserie with a lunch dish per weekday. */
 export const GRANDE_BRASSERIE_MENU: DemoMenu = {
   id: 'grande-brasserie',
-  title: 'Grande brasserie, Paris',
+  title: 'Grande brasserie',
   description: 'Echte Karte: Klassiker, Fisch, Fleisch, Desserts',
   text: `ENTRÉES
 Os à moelle aux girolles 14,00
